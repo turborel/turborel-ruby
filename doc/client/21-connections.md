@@ -33,7 +33,7 @@ connection.granted?(name)  connection.setting(name)  connection.settings
 connection.read_timeout    connection.read_timeout = seconds
 connection.max_body        connection.max_body = bytes
 connection.target          connection.canceller  connection.lost?
-connection.terminate
+connection.disconnect   connection.terminate
 canceller.cancel(within = 10)
 ```
 
@@ -45,7 +45,12 @@ asks; over TLS the mechanism is bound to the connection first.
 `Connection.open` logs in over any stream the program opened, which then
 answers for its own privacy and waits, `terminate`'s too;
 `Connection.open_within` logs in over one that bounds itself, a socket
-or TLS over one, and bounds it as `timeouts` say. `terminate` reads past
+or TLS over one, and bounds it as `timeouts` say. `disconnect` rolls back a
+transaction open, and a copy under way, then ends the session as
+`terminate` does, whatever SESSION.COMMIT_AT_END says; a rollback that
+loses the connection is passed over, the connection closed. `terminate`
+ends the session with no rollback, its transaction as
+SESSION.COMMIT_AT_END says, ON by default, so committed, and reads past
 a Notice or a Status to the Error a failing commit sends. [Connecting](../user/02-connecting.md)
 tells the mechanisms, TLS, timeouts and what a connection is told.
 

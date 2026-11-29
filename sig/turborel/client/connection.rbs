@@ -51,6 +51,7 @@ module Turborel
       def lost?: () -> bool
       def canceller: () -> Canceller?
       def terminate: () -> void
+      def disconnect: () -> void
       def abandon: () -> void
       def inspect: () -> String
 

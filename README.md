@@ -78,6 +78,9 @@ end
 conn.close
 ```
 
+`close` rolls back a transaction left open before it ends the session,
+so closing never commits.
+
 A Rails application names the adapter `turborel` in
 `config/database.yml`, as [Installing](doc/user/01-installing.md#in-a-rails-application)
 tells.

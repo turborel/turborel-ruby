@@ -53,7 +53,8 @@ block ends and rolled back as it raises, the exception raised again.
 `client` is the low-level connection beneath, for what the plain API
 has no place for: large objects by locator, copy, import and export,
 cursors, pipelines, notices and the session's status. `close`, or
-`finish`, ends the session.
+`finish`, rolls back a transaction open, then ends the session, so
+nothing not committed is committed by closing.
 
 ## ERRORS
 

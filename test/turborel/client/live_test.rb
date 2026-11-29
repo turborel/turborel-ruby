@@ -202,6 +202,36 @@ module Turborel
         end
       end
 
+      # Verifies: [CLIENT Connecting] disconnect with a transaction open rolls it
+      # back first, whatever SESSION.COMMIT_AT_END says: a row written and
+      # closed is not committed, as another connection sees; terminate
+      # alone commits it, as COMMIT_AT_END ON says; the plain API's close
+      # and the SQL-agent's terminate roll back as close does.
+      def test_close_rolls_back
+        made = Client.connect_to(tcp, user: "ann", mechanism: Trust.new)
+        made.query("CREATE TABLE CLOSED (N INTEGER)")
+        made.query("COMMIT")
+        made.disconnect
+        client = Client.connect_to(tcp, user: "ann", mechanism: Trust.new)
+        client.query("INSERT INTO CLOSED VALUES (1)")
+        client.disconnect
+        plain = Turborel.connect("turborel://ann@127.0.0.1:#{server.port}/?tls_mode=disable") { nil }
+        plain.exec("INSERT INTO CLOSED VALUES (1)")
+        plain.close
+        agent = Agent.new(->(_server, _user) { Client.connect_to(tcp, user: "ann", mechanism: Trust.new) })
+        agent.query("CONNECT TO 'here'")
+        agent.query("INSERT INTO CLOSED VALUES (1)")
+        agent.terminate
+        terminated = Client.connect_to(tcp, user: "ann", mechanism: Trust.new)
+        terminated.query("INSERT INTO CLOSED VALUES (2)")
+        terminated.terminate
+        connect do |other|
+          assert_equal [[2]], other.query("SELECT N FROM CLOSED").rows
+          other.query("DROP TABLE CLOSED CASCADE")
+          other.query("COMMIT")
+        end
+      end
+
       # Verifies: [PROTOCOL Terminate 'X'] Terminate ends the session, and
       # the server closes the connection.
       def test_terminate

@@ -156,12 +156,11 @@ module Turborel
     # @return [Boolean] whether the connection is closed or lost
     def finished? = client.lost?
 
-    # Ends the session and closes the connection.
+    # Closes the connection: a transaction open rolled back first,
+    # whatever SESSION.COMMIT_AT_END says, then the session ended.
     #
     # @return [void]
-    def close
-      client.terminate unless client.lost?
-    end
+    def close = client.disconnect
 
     # (see #close)
     alias finish close

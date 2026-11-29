@@ -130,8 +130,14 @@ CATALOG and OWNER among them.
 
 ## Ending
 
-`terminate` ends the session, its transaction as SESSION.COMMIT_AT_END
-says, and waits for the server to close, at most the read timeout, else
+`disconnect` rolls back a transaction open, and abandons a copy under
+way, then ends the session: closing never commits, whatever
+SESSION.COMMIT_AT_END says. A rollback that loses the connection is
+passed over, the connection closed. The plain API's `close`, the
+ActiveRecord adapter's disconnect and the SQL-agent's `terminate` close
+so too, and a pool's discarded connection is dropped, which the server
+rolls back. `terminate` ends the session with no rollback, its
+transaction as SESSION.COMMIT_AT_END says, ON by default, so committed, and waits for the server to close, at most the read timeout, else
 60 seconds, or over a stream given to `open` as its maker set it; a
 commit that fails then raises its failure, a Notice or a Status before
 it read past. `Connection.open_within` takes a stream of the program's

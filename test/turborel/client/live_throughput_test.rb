@@ -207,8 +207,11 @@ module Turborel
         end)
 
         assert_equal "00000", agent.query_into("COMMIT", nil).sqlstate
-        agent.current.abandon
-        assert_fails { agent.terminate }
+        left = agent.current
+        left.abandon
+
+        assert_nil agent.terminate
+        assert_predicate left, :lost?
       end
 
       # Verifies: [CLIENT Pools] an idle connection that fails its check

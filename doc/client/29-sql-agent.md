@@ -28,7 +28,8 @@ USER; the connection is named by its name, else its server, read as an
 identifier, and made current. SET CONNECTION makes the named one, or
 DEFAULT, current. DISCONNECT ends the named one, DEFAULT, CURRENT or
 ALL. An agent made with a connection holds it as the default
-connection, current. `terminate` ends every connection.
+connection, current. `terminate` closes every connection, each
+transaction open rolled back first.
 
 A statement is read as Turborel reads it: after its comments, simple or
 bracketed; a name a character string literal, national, introduced by

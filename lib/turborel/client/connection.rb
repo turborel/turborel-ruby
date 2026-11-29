@@ -155,9 +155,10 @@ module Turborel
         Canceller.new(target, key) if target && key
       end
 
-      # Ends the session, its transaction as SESSION.COMMIT_AT_END says,
-      # waiting for the server to close at most as the read timeout says,
-      # else 60 seconds [CLIENT Connecting].
+      # Ends the session, its transaction as SESSION.COMMIT_AT_END says, ON
+      # by default, so committed, where disconnect rolls it back first; waiting
+      # for the server to close at most as the read timeout says, else 60
+      # seconds [CLIENT Connecting].
       #
       # @return [void]
       # @raise [Error] the server's, if a commit as the session ends fails;
@@ -172,6 +173,29 @@ module Turborel
           @stream.close
           @lost = Error.connection_failure("the connection was terminated")
         end
+      end
+
+      # Closes the connection: a transaction open rolled back first, a copy
+      # under way abandoned, whatever SESSION.COMMIT_AT_END says, then the
+      # session ended as terminate ends it [CLIENT Connecting]. A failure
+      # of the rollback that loses the connection is passed over, the
+      # connection closed; a lost connection is left as it is.
+      #
+      # @return [void]
+      # @raise [Error] a connection failure if the server does not close in
+      #   time; the rollback's failure if the connection survives it
+      def disconnect
+        return if lost?
+
+        begin
+          copy_end(true) if @copying
+          query("ROLLBACK") if in_transaction?
+        rescue Error
+          raise unless lost?
+
+          return @stream.close
+        end
+        terminate
       end
 
       # Leaves the connection with no Terminate: its stream closed, as a

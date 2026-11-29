@@ -92,14 +92,15 @@ module Turborel
         end
       end
 
-      # Ends every connection, as the program ends.
+      # Closes every connection, as the program ends, each transaction open
+      # rolled back first.
       #
       # @return [void]
       # @raise [Error] the first failure ending one; every one ended still
       def terminate
         first = nil #: Error?
         @held.map(&:last).each do |connection|
-          connection.terminate
+          connection.disconnect
         rescue Error => e
           first ||= e
         end

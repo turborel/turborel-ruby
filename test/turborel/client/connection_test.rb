@@ -212,6 +212,72 @@ module Turborel
         assert_fails { connection.terminate }
       end
 
+      # Verifies: [CLIENT Connecting] disconnect rolls back a transaction open,
+      # then sends Terminate; with none open, Terminate alone; a copy under
+      # way abandoned first; a rollback that loses the connection passed
+      # over, the connection closed; one refused, the connection kept, its
+      # failure given; a lost connection left as it is.
+      def test_disconnect_rolls_back_first
+        server = FakeServer.new do |peer|
+          peer.frame
+          peer.ready([Protocol::Capabilities::COPY])
+          sent = [peer.frame]
+          peer.complete(active: true)
+          sent << peer.frame << peer.frame
+          peer.complete(active: true)
+          sent << peer.frame
+          peer.complete
+          sent << peer.frame
+        end
+        connection = connect(server)
+        connection.query("INSERT INTO T VALUES (1)")
+        connection.copy_in("T")
+
+        assert_nil connection.disconnect
+        assert_predicate connection, :lost?
+        assert_nil connection.disconnect
+        sent = server.join
+
+        assert_equal [%w[Q I N Q X], "ROLLBACK"], [sent.map { _1.first.chr }, sent[3].last.byteslice(4, 8)]
+      end
+
+      # Verifies: [CLIENT Connecting] disconnect with no transaction open sends
+      # Terminate alone; a rollback the server refuses keeps the
+      # connection, its failure given; one that loses it passed over.
+      def test_disconnect_and_its_rollback_failing
+        server = FakeServer.new do |peer|
+          peer.frame
+          peer.ready
+          sent = []
+          2.times do
+            sent << peer.frame
+            peer.complete(active: true)
+          end
+          sent << peer.frame
+          peer.error(-900, "0A000", "no", active: true)
+          sent << peer.frame
+          sent
+        end
+        connection = connect(server)
+        connection.query("VALUES 1")
+        connection.query("VALUES 2")
+
+        assert_fails([-900, "0A000"]) { connection.disconnect }
+        refute_predicate connection, :lost?
+        assert_nil connection.disconnect
+        assert_predicate connection, :lost?
+        assert_equal(%w[Q Q Q Q], server.join.map { _1.first.chr })
+        quiet = FakeServer.new do |peer|
+          peer.frame
+          peer.ready
+          peer.frame
+        end
+        connection = connect(quiet)
+
+        assert_nil connection.disconnect
+        assert_equal "X".ord, quiet.join.first
+      end
+
       # Verifies: [CLIENT Running statements] the canceller sends the key
       # Ready gave on a connection of its own.
       def test_canceller_sends_the_key
