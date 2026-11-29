@@ -112,6 +112,19 @@ module ActiveRecord
           assert_equal "ActiveRecord::ConnectionAdapters::TurborelAdapter",
                        ActiveRecord::ConnectionAdapters.instance_variable_get(:@adapters).fetch("turborel").first
         end
+
+        # Verifies: [DESIGN] D2 a connection refused with 08004, as of a
+        # database opened again during the login, is ConnectionNotEstablished,
+        # never a user refused; 28000 is DatabaseConnectionError; a session
+        # lost, 08006, ConnectionFailed.
+        def test_connect_refusals
+          refusal = ->(state) { ::Turborel::Error.of(-919, state, "no") }
+          again = TurborelAdapter.send(:connect_error, { username: "ann" }, refusal.call("08004"))
+          refused = TurborelAdapter.send(:connect_error, { username: "ann" }, refusal.call("28000"))
+
+          assert_equal [ConnectionNotEstablished, DatabaseConnectionError], [again.class, refused.class]
+          assert_equal ConnectionFailed, Failures.kind(refusal.call("08006"))
+        end
       end
     end
   end

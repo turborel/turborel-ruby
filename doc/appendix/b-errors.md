@@ -38,7 +38,7 @@ gives where turborel-client has none.
 | 01 | A warning: a statement's completion, a condition, or a notice, as 01T01 when Reset or ChangeUser rolls a transaction back | no |
 | 02 | No data: SQLCODE 100, 02000, a statement that found no row | no |
 | 07 | A dynamic SQL error: 07001, values short of the parameters | no |
-| 08 | A connection exception: 08004, a connection refused; 08006, a connection failure; 08003, a debugger's attach to a connection it may not see | yes, but 08003 |
+| 08 | A connection exception: 08004, a connection refused, as a login during a database's reopen, to be tried again, never credentials refused; 08006, a connection failure, as a session of an earlier service the server refuses; 08003, a debugger's attach to a connection it may not see | yes, but 08003 |
 | 0A | A feature not supported | no |
 | 22 | A data exception: 2200W, a value with no serialization, among the class's states | no |
 | 23 | An integrity constraint violation | no |

@@ -108,6 +108,35 @@ module Turborel
         assert_equal(["08001", "no server is named"], Settings.none_kept([]).then { [_1.sqlstate, _1.message] })
       end
 
+      # Verifies: [CLIENT Several servers] a login refused with 08004, as of
+      # a database opened again during it, is a refusal to connect again,
+      # never credentials refused: the next host tried and kept; with none
+      # kept, 08001, not 28000; of one server, its own 08004, the
+      # connection not made.
+      def test_a_login_refused_to_connect_again
+        reopening = lambda do
+          FakeServer.new do |peer|
+            peer.frame
+            peer.error(-919, "08004", "the database is opening again: connect again")
+          end
+        end
+        first = reopening.call
+        live = server(told: "NO")
+        connection = settings("turborel://ann@127.0.0.1:#{first.port},127.0.0.1:#{live.port}/?tls_mode=disable").connect
+
+        assert_equal "ANN", connection.authorization
+        connection.terminate
+        [first, live].each(&:join)
+        again = Failure.new(sqlcode: -919, sqlstate: "08004", message: "connect again", rule: nil, position: nil,
+                            active: false, diagnostics: nil)
+
+        assert_equal "08001", Settings.none_kept([["a", again], ["b", again]]).sqlstate
+        alone = reopening.call
+
+        assert_fails([-919, "08004"]) { settings("turborel://ann@127.0.0.1:#{alone.port}/?tls_mode=disable").connect }
+        alone.join
+      end
+
       # Verifies: [CLIENT TLS by mode] prefer: TLS if the server takes it,
       # else plain TCP, connecting again after a failed handshake.
       def test_prefer_connects_again_over_plain_tcp
