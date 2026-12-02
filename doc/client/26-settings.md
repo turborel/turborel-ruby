@@ -58,6 +58,7 @@ INFORMATION_SCHEMA.REPLICAS, asked as its own transaction.
 | 08001 | -919 | A setting that cannot be read; a URI that is not one; a service file that cannot be read, has a malformed line, or no section of the name; no user named; a server not of the role asked; several servers, none kept, each named with why |
 | 28000 | -919 | A password over plain TCP, before it is sent; channel binding required by settings that cannot bind, before any proof; the last of several servers refusing the user |
 | 08006 | -919 | One server, that cannot be reached or whose TLS handshake fails; a verifying TLS mode with no authority trusted; a client certificate named without its key |
+| 08T01 | -919 | A server refusing the connection not to be tried again, its message as it sent it; no other host tried |
 
 ## EXAMPLES
 

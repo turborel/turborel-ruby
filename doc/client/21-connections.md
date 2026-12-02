@@ -69,6 +69,7 @@ gives its hits and misses. A cache may be shared by threads.
 |---|---|---|
 | 28000 | -919 | A password or SCRAM over plain TCP, before anything is sent; credentials the server refuses; a SCRAM server whose final signature is wrong, or an exchange that `binding: :require` cannot bind |
 | 08004 | -919 | The server refuses the connection, as one past its SERVER.MAX_CONNECTIONS |
+| 08T01 | -919 | The server refuses the connection not to be tried again, as of a database held, before reading Hello or in reply to it; the message is the server's own, and the driver never retries it |
 | 08006 | -919 | A server that cannot be reached, a failed TLS handshake, a wait past its timeout, a reply too long or malformed, a closed connection |
 | TB910 | -910 | A channel binding not among `:prefer`, `:disable` and `:require` |
 

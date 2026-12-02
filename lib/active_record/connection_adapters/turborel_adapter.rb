@@ -225,6 +225,15 @@ module ActiveRecord
         raise e.set_pool(@pool)
       end
 
+      # Whether ActiveRecord connects again after +exception+: never after a
+      # refusal not to retry (SQLSTATE 08T01), which caused it.
+      def retryable_connection_error?(exception)
+        cause = exception.cause
+        return false if cause.is_a?(::Turborel::Error) && cause.sqlstate == ::Turborel::Error::REFUSED_NO_RETRY_SQLSTATE
+
+        super
+      end
+
       # Connects again, the connection there closed.
       def reconnect
         connection = @raw_connection

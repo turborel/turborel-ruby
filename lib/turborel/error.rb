@@ -11,6 +11,10 @@ module Turborel
     # SQLSTATE of credentials refused: invalid authorization
     # specification.
     INVALID_AUTHORIZATION_SQLSTATE = "28000"
+    # SQLSTATE of a connection refused not to be tried again, as of a
+    # database held, before Hello is read or in reply to it [PROTOCOL
+    # Opening a connection]. It is never retried, nor another host tried.
+    REFUSED_NO_RETRY_SQLSTATE = "08T01"
     # SQLCODE of a data exception, as turborel numbers its exceptions.
     DATA_EXCEPTION_SQLCODE = -301
     # SQLSTATE of a number out of the range of its type or field.

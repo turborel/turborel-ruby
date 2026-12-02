@@ -82,7 +82,8 @@ module Turborel
       # @raise [Error] the one server's failure, if there was one; else
       #   SQLSTATE 08001 saying why each was not kept, 28000 where the last
       #   refused the user; 28000 before any connection of a channel
-      #   binding required that cannot be
+      #   binding required that cannot be; 08T01, as the server gave it, of
+      #   the first server to refuse a connection not to be tried again
       def connect
         order = load_balance == :random ? hosts.shuffle(random: Random.new) : hosts
         context = TLS.of_mode(tls_mode, tls)
@@ -112,11 +113,14 @@ module Turborel
       private
 
       # The first connection to one of +host+'s targets, each failure kept
-      # in +tried+; +nil+ if none.
+      # in +tried+; +nil+ if none. A refusal not to retry (SQLSTATE 08T01)
+      # ends the connect at once, no other address or host tried.
       def first_of(host, context, tried)
         targets(host, context).each do |label, target|
           return attempt(host, target)
         rescue Error => e
+          raise if e.sqlstate == Error::REFUSED_NO_RETRY_SQLSTATE
+
           tried << [label, e.failure]
         end
         nil

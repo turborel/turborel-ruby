@@ -103,8 +103,8 @@ module Turborel
       # @return [void]
       # @api private
       def log_in(user, mechanism, offer)
-        send_frame(Protocol::Requests.hello(user:, mechanism: mechanism.name, initial: mechanism.initial,
-                                            capabilities: offer.capabilities, attributes: offer.attributes))
+        hello(Protocol::Requests.hello(user:, mechanism: mechanism.name, initial: mechanism.initial,
+                                       capabilities: offer.capabilities, attributes: offer.attributes))
         loop do
           reply = receive
           return ready(reply, mechanism, offer) if reply.is_a?(Protocol::Replies::Ready)
@@ -215,6 +215,25 @@ module Turborel
       def inspect = "#<#{self.class.name} #{@authorization.inspect} lost=#{lost?}>"
 
       private
+
+      # Sends Hello. A server may refuse a connection by an Error before it
+      # reads Hello, then close (SQLSTATE 08T01 [PROTOCOL Opening a
+      # connection]), so a write that fails gives the server's first frame,
+      # if it is an Error that came whole, before the write's own failure.
+      def hello(frame)
+        @stream.write_all(frame)
+      rescue Error => e
+        raise lost_by(refusal_sent || e)
+      end
+
+      # The Error the server sent first, if one came whole; else +nil+.
+      def refusal_sent
+        kind, length = Protocol::Frame.decode_header(@stream.read_exactly(Protocol::Frame::HEADER_BYTES), @max_body)
+        reply = Protocol::Replies.decode(kind, @stream.read_exactly(length))
+        Error.new(reply.failure) if reply.is_a?(Protocol::Replies::ErrorReply)
+      rescue Error
+        nil
+      end
 
       # Answers a challenge, or gives the server's refusal.
       def challenged(reply, mechanism)

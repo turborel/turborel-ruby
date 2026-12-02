@@ -57,6 +57,8 @@ module Turborel
 
       private
 
+      def hello: (String frame) -> void
+      def refusal_sent: () -> Error?
       def challenged: (Protocol::Replies::reply reply, Mechanism mechanism) -> void
       def ready: (Protocol::Replies::Ready reply, Mechanism mechanism, Offer offer) -> void
       def terminated: () -> void
