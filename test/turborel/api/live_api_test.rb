@@ -170,5 +170,24 @@ module Turborel
         c.exec("ROLLBACK")
       end
     end
+
+    # Verifies: [CLIENT Running statements] EXPLAIN and EXPLAIN ANALYZE, of
+    # a query and of a data change, run by exec, the query path of no
+    # parameters, which sends them directly, giving the plan's rows, the
+    # change made; an EXPLAIN prepared refused with SQLSTATE 42000, as the
+    # server refuses it.
+    def test_explain
+      plain do |c|
+        c.exec("CREATE TABLE EXPLAINED (N INTEGER)")
+        c.exec("INSERT INTO EXPLAINED VALUES (1)")
+        plans = ["EXPLAIN SELECT N FROM EXPLAINED", "EXPLAIN ANALYZE SELECT N FROM EXPLAINED",
+                 "EXPLAIN ANALYZE UPDATE EXPLAINED SET N = 2"].map { c.exec(_1) }
+
+        assert(plans.all? { |plan| plan.fields == ["PLAN"] && plan.ntuples.positive? })
+        assert_equal [[2]], c.exec("SELECT N FROM EXPLAINED").values
+        assert_fails([-102, "42000"]) { c.prepare("plan", "EXPLAIN SELECT N FROM EXPLAINED") }
+        c.exec("ROLLBACK")
+      end
+    end
   end
 end
