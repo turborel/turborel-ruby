@@ -29,7 +29,7 @@ module Turborel
       # client on the server's machine, as the user it names.
       def test_trust
         connect(tcp, Trust.new) do |c|
-          assert_equal "turborel 0.0.0 (alpha)", c.server
+          assert_equal "turborel 0.1.0", c.server
           assert_equal Protocol::Capabilities::ALL - [Protocol::Capabilities::COMPRESSION], c.granted
         end
       end
@@ -39,7 +39,7 @@ module Turborel
       def test_connect_over_tcp
         connection = Client.connect("127.0.0.1", server.port, user: "bob", mechanism: Trust.new)
 
-        assert_equal ["BOB", "turborel 0.0.0 (alpha)"], [connection.authorization, connection.server]
+        assert_equal ["BOB", "turborel 0.1.0"], [connection.authorization, connection.server]
         connection.terminate
 
         assert_predicate connection, :lost?
@@ -68,17 +68,17 @@ module Turborel
       end
 
       # Verifies: [PROTOCOL Mechanisms] scram-sha-256-plus is bound by
-      # tls-exporter over TLS 1.3, and by tls-server-end-point over TLS 1.2,
-      # the server checking the binding.
+      # tls-exporter over TLS 1.3, the server checking the binding.
+      # Verifies: [CLIENT Versions and key exchange] TLS 1.3 alone by
+      # default, on both sides: a client of TLS 1.2 at most fails the
+      # handshake with a server of the defaults (08006).
       def test_scram_plus_over_tls
         mechanism = Scram.new(LiveServer::USERS["ann"], binding: :require)
 
         connect(tls_target, mechanism) { |c| assert_equal "ANN", c.authorization }
-        old = TLS.context(roots: server.ca).tap { |context| context.max_version = OpenSSL::SSL::TLS1_2_VERSION }
-        older = Scram.new(LiveServer::USERS["ann"], binding: :require)
-
-        connect(tls_target(old), older) { |c| assert_equal "ANN", c.authorization }
-        assert_equal(%i[exporter end_point], [mechanism, older].map { _1.instance_variable_get(:@exchange).binding })
+        assert_equal :exporter, mechanism.instance_variable_get(:@exchange).binding
+        old = TLS.context(roots: server.ca, least: :tls12).tap { |context| context.max_version = OpenSSL::SSL::TLS1_2_VERSION }
+        assert_fails { Client.connect_to(tls_target(old), user: "ann", mechanism: Trust.new) }
       end
 
       # Verifies: [CLIENT Connecting] SCRAM-SHA-256-PLUS over TLS, by
@@ -100,6 +100,32 @@ module Turborel
         context = TLS.context(roots: server.ca, certificate: server.client_certificate, key: server.client_key)
 
         connect(tls_target(context), Certificate.new) { |c| assert_equal "ANN", c.authorization }
+      end
+
+      # Verifies: [CLIENT A certificate held in memory] an identity held in
+      # memory, by the settings or a context, proves the user by
+      # certificate as a file's does, no file of the key named; replaced
+      # for the connections made after.
+      # Verifies: [CLIENT Versions and key exchange] a connection over TLS
+      # 1.3 offering the groups told: the curve X25519 alone; the hybrid
+      # X25519MLKEM768 alone where OpenSSL has it, else refused before any
+      # connection.
+      def test_an_identity_and_the_groups_offered
+        identity = Identity.from_pem(File.read(server.client_certificate), File.read(server.client_key))
+        settings = Settings.from_uri("turborel://ann@localhost:#{server.port}/?tls_mode=verify-full&" \
+                                     "tls_roots=#{server.ca}&tls_key_exchange=X25519") { nil }
+        settings.identity = identity
+        connection = settings.connect
+
+        assert_equal ["ANN", "TLSv1.3"],
+                     [connection.authorization, connection.instance_variable_get(:@stream).io.ssl_version]
+        connection.disconnect
+        settings.identity = Identity.from_pem(File.read(server.client_certificate), File.read(server.client_key))
+        settings.connect.disconnect
+        hybrid = -> { TLS.context(roots: server.ca, identity:, groups: %w[X25519MLKEM768]) }
+        skip unless TLS.group_available?("X25519MLKEM768")
+
+        connect(tls_target(hybrid.call), Certificate.new) { |c| assert_equal "ANN", c.authorization }
       end
 
       # Verifies: [CLIENT Connecting] certificate: TLS trusting a PEM file

@@ -16,10 +16,21 @@ module Turborel
 
     # A pause of the target.
     class Paused < Data
+      attr_reader number: Integer
       attr_reader reason: Symbol
       attr_reader breakpoint: Integer?
+      attr_reader failed: String?
       attr_reader frames: Array[Frame]
-      def self.new: (reason: Symbol, breakpoint: Integer?, frames: Array[Frame]) -> instance
+      def self.new: (number: Integer, reason: Symbol, breakpoint: Integer?, failed: String?,
+                     frames: Array[Frame]) -> instance
+    end
+
+    # A routine's text.
+    class Text < Data
+      attr_reader schema: String
+      attr_reader specific_name: String
+      attr_reader text: String
+      def self.new: (schema: String, specific_name: String, text: String) -> instance
     end
 
     # A frame of the call stack.

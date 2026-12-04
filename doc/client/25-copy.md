@@ -119,7 +119,7 @@ record 2, line 2: SQLCODE -301 (SQLSTATE 22001): a value of 12 characters, not s
 'N'] of [The Native
 Protocol](https://github.com/turborel/turborel/blob/main/doc/client/05-protocol.md);
 [CLIENT Copying and exporting] and [CLIENT Importing] of [The Client
-Library](https://github.com/turborel/turborel/blob/main/doc/client/02-library.md).
+Library](https://github.com/turborel/turborel/blob/main/doc/client/03-library.md).
 
 ## SEE ALSO
 

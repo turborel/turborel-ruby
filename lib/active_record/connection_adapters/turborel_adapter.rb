@@ -61,10 +61,13 @@ module ActiveRecord
         #
         # @param config [Hash{Symbol => Object}]
         # @return [::Turborel::Connection]
-        # @raise [ActiveRecord::ConnectionNotEstablished]
+        # @raise [ActiveRecord::ConnectionNotEstablished] a connection that cannot
+        #   be made; Turborel::ConnectionRefused of one refused not to be
+        #   retried, SQLSTATE 08T01
         def new_client(config)
           options = config.except(*CONFIGURATION).compact
           options[:user] = config[:username] if config[:username]
+          options[:database] = config[:database] if config[:database]
           connection = ::Turborel.connect(config[:url], **options)
           connection.autocommit = true
           connection
@@ -86,10 +89,11 @@ module ActiveRecord
 
         # The error of +error+, a failure to connect.
         def connect_error(config, error)
-          if error.sqlstate == ::Turborel::Error::INVALID_AUTHORIZATION_SQLSTATE
+          case error.sqlstate
+          when ::Turborel::Error::INVALID_AUTHORIZATION_SQLSTATE
             DatabaseConnectionError.username_error(config[:username] || config[:user])
-          else
-            ConnectionNotEstablished.new(error.message)
+          when ::Turborel::Error::NOT_RETRIED_SQLSTATE then Turborel::ConnectionRefused.new(error.message)
+          else ConnectionNotEstablished.new(error.message)
           end
         end
 

@@ -60,7 +60,8 @@ N INTEGER = 0
 
 ## Stepping
 
-`debug_resume` lets the paused session go on. `:over` runs the UPDATE
+`debug_resume` lets the paused session go on from the pause whose
+number it names, so it never reaches a later pause. `:over` runs the UPDATE
 and pauses at the next statement of the same frame, `:into` would
 pause within a routine the statement invokes, and `:out` at the next
 statement of the frame this one returns to. `:continue` runs to the
@@ -68,9 +69,10 @@ next breakpoint, or here to the end of the CALL, which then completes.
 `debug_interrupt` pauses a running session at its next statement.
 
 ```ruby
-debugger.debug_resume(:over)
-puts "Paused at line #{debugger.debug_wait(10).paused.frames.last.line}."
-debugger.debug_resume(:continue)
+debugger.debug_resume(event.paused.number, :over)
+stepped = debugger.debug_wait(10).paused
+puts "Paused at line #{stepped.frames.last.line}."
+debugger.debug_resume(stepped.number, :continue)
 puts call.value.sqlstate
 debugger.debug_detach
 target.terminate
@@ -85,15 +87,18 @@ Paused at line 5.
 A breakpoint may carry a condition over the frame's parameters and
 variables, and pauses only where it is true:
 `debugger.debug_break(:procedure, "RAISE_PAY", 5, condition: "PCT > 5")`.
-`debug_breakpoints` lists the breakpoints, `debug_clear` clears one,
-and `debug_stack` gives the paused session's frames again.
+A condition that cannot be judged pauses the session, the pause's
+`failed` saying why. `debug_breakpoints` lists the breakpoints,
+`debug_clear` clears one, `debug_stack` gives the paused session's
+frames again, and `debug_text` the routine's text, which its lines count
+in.
 
 ## When a pause ends by itself
 
 `debug_wait` gives `nil` if nothing came within its time. Besides a
 pause, it may give an event of kind `:timed_out`, a session paused
 longer than DEBUGGER.PAUSE_TIMEOUT_MS that went on by itself;
-`:cancelled`, its statement cancelled while it was paused; or
+`:canceled`, its statement canceled while it was paused; or
 `:ended`, its session ended, the debugger detached. A debugger that
 detaches, or whose connection ends, lets its session go on as if never
 debugged.

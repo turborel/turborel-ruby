@@ -1,4 +1,4 @@
-# The headings of Turborel's doc/client/05-protocol.md at 45cb0d7f, one a line,
+# The headings of Turborel's doc/client/05-protocol.md at 3a07189e, one a line,
 # as [PROTOCOL <heading>] cites them (RULES.md D6).
 The Native Protocol
 Frames
@@ -10,6 +10,8 @@ JSON values
 Composite fields
 The tail
 Opening a connection
+A refusal before Hello
+A refusal not to be retried
 Mechanisms
 Capabilities
 Requests
@@ -54,3 +56,4 @@ Conversations
 Errors and notices
 Sample frames
 A worked example
+See also

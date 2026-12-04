@@ -5,8 +5,14 @@ module Turborel
       attr_reader capabilities: Array[String]
       attr_reader attributes: Protocol::Tail::attributes
       attr_reader compress_from: Integer
-      def self.new: (capabilities: Array[String], attributes: Protocol::Tail::attributes, compress_from: Integer) -> instance
-      def with: (?capabilities: Array[String], ?attributes: Protocol::Tail::attributes, ?compress_from: Integer) -> instance
+      attr_reader database: String?
+      attr_reader role: String?
+      def self.new: (capabilities: Array[String], attributes: Protocol::Tail::attributes, compress_from: Integer,
+                     ?database: String?, ?role: String?) -> instance
+      def initialize: (capabilities: Array[String], attributes: Protocol::Tail::attributes, compress_from: Integer,
+                       ?database: String?, ?role: String?) -> void
+      def with: (?capabilities: Array[String], ?attributes: Protocol::Tail::attributes, ?compress_from: Integer,
+                 ?database: String?, ?role: String?) -> instance
     end
 
     APPLICATION: String

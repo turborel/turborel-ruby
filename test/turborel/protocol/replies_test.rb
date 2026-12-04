@@ -67,9 +67,9 @@ module Turborel
       # key with no length, the capabilities and the server's product.
       def test_ready
         key = "\x05".b * 16
-        ready = reply(frame("R", writer.str("ANN").raw(key).strs(%w[ping]).str("turborel 0.0.0 (alpha)").to_s))
+        ready = reply(frame("R", writer.str("ANN").raw(key).strs(%w[ping]).str("turborel 0.1.0").to_s))
 
-        server = "turborel 0.0.0 (alpha)"
+        server = "turborel 0.1.0"
 
         assert_equal Replies::Ready.new(authorization: "ANN", key:, capabilities: %w[ping], server:), ready
       end
@@ -227,15 +227,15 @@ module Turborel
       # routine of another kind fails the connection; a step's pause has
       # no breakpoint, a frame with no origin, place or line none.
       def test_debugger_codes
-        assert_fails { Replies.decode("V".ord, writer.u8(4).to_s) }
+        assert_fails { Replies.decode("V".ord, writer.u8(5).to_s) }
         assert_fails { Replies.decode("W".ord, writer.u8(4).to_s) }
-        assert_fails { Replies.decode("W".ord, writer.u8(0).u8(2).to_s) }
-        assert_fails { Replies.decode("W".ord, writer.u8(0).u8(1).u32(1).flag(true).u8(3).to_s) }
-        bare = writer.u8(0).u8(1).u32(1).flag(false).flag(false).flag(false).flag(false).u32(0).u32(0).u32(0)
-        paused = Replies.decode("W".ord, bare.to_s).paused
+        assert_fails { Replies.decode("W".ord, writer.u8(0).u64(1).u8(2).to_s) }
+        assert_fails { Replies.decode("W".ord, writer.u8(0).u64(1).u8(1).flag(false).u32(1).flag(true).u8(3).to_s) }
+        bare = writer.u8(0).u64(7).u8(1).flag(false).u32(1).flag(false).flag(false).flag(false).flag(false)
+        paused = Replies.decode("W".ord, bare.u32(0).u32(0).u32(0).to_s).paused
 
-        assert_equal [:step, nil, [nil, false, nil, nil, nil, [], [], []]],
-                     [paused.reason, paused.breakpoint, paused.frames.first.to_h.values]
+        assert_equal [7, :step, nil, nil, [nil, false, nil, nil, nil, [], [], []]],
+                     [paused.number, paused.reason, paused.breakpoint, paused.failed, paused.frames.first.to_h.values]
       end
     end
   end

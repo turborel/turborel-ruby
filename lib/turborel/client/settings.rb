@@ -18,12 +18,16 @@ module Turborel
       def local? = !path.nil?
     end
 
-    # The files a connection's TLS is made of: +roots+, a PEM file of the
+    # What a connection's TLS is made of: +roots+, a PEM file of the
     # authorities trusted; +system_roots+, whether the platform's are too;
     # +certificate+ and +key+, PEM files of the client's chain and key, to
     # present; +server_name+, the name the server's certificate is checked
-    # against, if not the host's.
-    TlsFiles = Data.define(:roots, :system_roots, :certificate, :key, :server_name)
+    # against, if not the host's; +least_version+, +:tls13+ or +:tls12+,
+    # the least version taken; +key_exchange+, the groups offered, in
+    # order; and +identity+, an Identity held in memory, presented before
+    # the files.
+    TlsFiles = Data.define(:roots, :system_roots, :certificate, :key, :server_name, :least_version, :key_exchange,
+                           :identity)
 
     # How to connect, as settings from outside the program say [CLIENT
     # Connecting by settings]: read from layers of Options, the program's
@@ -48,11 +52,11 @@ module Turborel
       WORDS = {
         "tls_mode" => %w[disable prefer require verify-ca verify-full],
         "channel_binding" => %w[disable prefer require], "target" => %w[any read-write read-only],
-        "load_balance" => %w[disable random], "tls_system_roots" => %w[true false]
+        "load_balance" => %w[disable random], "tls_system_roots" => %w[true false], "tls_least_version" => %w[1.2 1.3]
       }.freeze
       # The default of each.
       DEFAULTS = { "tls_mode" => "prefer", "channel_binding" => "prefer", "target" => "any",
-                   "load_balance" => "disable", "tls_system_roots" => "false" }.freeze
+                   "load_balance" => "disable", "tls_system_roots" => "false", "tls_least_version" => "1.3" }.freeze
 
       # @return [Array<Host>] the servers, tried in turn
       attr_reader :hosts
@@ -79,7 +83,13 @@ module Turborel
       # @return [Symbol] whether servers are tried in order: +:disable+ or
       #   +:random+
       attr_reader :load_balance
-      # @return [TlsFiles] the files TLS is made of
+      # @return [String, nil] the database, of those the server serves; +nil+
+      #   for its default
+      attr_reader :database
+      # @return [String, nil] the role the session sets as it signs in;
+      #   +nil+ for the user's default role
+      attr_reader :role
+      # @return [TlsFiles] what TLS is made of
       attr_reader :tls
       # @return [KeyCache] the SCRAM keys of its connections
       attr_reader :key_cache
@@ -153,10 +163,20 @@ module Turborel
         @password = options["password"]
         @application_name = options["application_name"]
         @connect_timeout = Settings.seconds(options["connect_timeout"])
-        @passfile = options["passfile"] || Settings.at_home(DEFAULT_PASSFILE)
+        named(options)
         words(options)
         @tls = files(options)
         @key_cache = KeyCache.new
+      end
+
+      # Presents +identity+, a certificate and key held in memory, in place
+      # of the files tls_certificate and tls_key name [CLIENT A certificate
+      # held in memory].
+      #
+      # @param identity [Identity]
+      # @return [void]
+      def identity=(identity)
+        @tls = tls.with(identity:)
       end
 
       # The password to prove at +host+: the settings', else the password
@@ -269,7 +289,16 @@ module Turborel
       def files(options)
         TlsFiles.new(roots: options["tls_roots"], system_roots: word(options, "tls_system_roots").to_s == "true",
                      certificate: options["tls_certificate"], key: options["tls_key"],
-                     server_name: options["server_name"])
+                     server_name: options["server_name"],
+                     least_version: word(options, "tls_least_version") == :"1.2" ? :tls12 : :tls13,
+                     key_exchange: TLS.groups_of(options["tls_key_exchange"]), identity: nil)
+      end
+
+      # Reads the password file, database and role named.
+      def named(options)
+        @passfile = options["passfile"] || Settings.at_home(DEFAULT_PASSFILE)
+        @database = options["database"]
+        @role = options["role"]
       end
 
       # Reads the settings that are one of a few words.

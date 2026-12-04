@@ -4,6 +4,11 @@ module ActiveRecord
   module ConnectionAdapters
     # The Turborel adapter's parts (RULES.md D2).
     module Turborel
+      # A connection refused that is not to be retried, SQLSTATE 08T01, as
+      # while its database is held REFUSED: no ConnectionNotEstablished nor
+      # ConnectionFailed, so ActiveRecord neither reconnects nor retries.
+      class ConnectionRefused < StatementInvalid; end
+
       # ActiveRecord's error of each of the driver's failures it names
       # (RULES.md D2), by its SQLSTATE and, of an integrity constraint
       # violation, by the constraint its message names.
@@ -28,6 +33,7 @@ module ActiveRecord
         # @return [Class, nil]
         def self.kind(error)
           state = error.sqlstate
+          return ConnectionRefused if state == ::Turborel::Error::NOT_RETRIED_SQLSTATE
           return ConnectionFailed if state.start_with?("08")
           return STATES[state] unless state == "23000"
 

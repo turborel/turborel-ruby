@@ -1,5 +1,5 @@
-# The headings of Turborel's doc/client/02-library.md and
-# 02-library-connections.md at 45cb0d7f, one a line, as [CLIENT <heading>]
+# The headings of Turborel's doc/client/03-library.md and
+# 04-library-connections.md at 3a07189e, one a line, as [CLIENT <heading>]
 # cites them (RULES.md D6).
 The Client Library
 Connecting
@@ -16,7 +16,8 @@ Controlling the session
 Debugging routines
 Copying and exporting
 The SQL-agent
-Settings, Pipelines and Pools
+See also
+Connection Settings, Pipelines and Pools
 Connecting by settings
 Where settings come from
 The connection URI
@@ -24,6 +25,11 @@ The service file
 The password file
 Several servers
 TLS by mode
+Versions and key exchange
+A certificate held in memory
+What the certificate says
+Replacing credentials
 Pipelines
 Pools
 The SCRAM key cache
+See also

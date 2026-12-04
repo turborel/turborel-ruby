@@ -17,7 +17,7 @@ conn.terminate
 ```
 
 ```text
-turborel 0.0.0 (alpha), as ANN
+turborel 0.1.0, as ANN
 ```
 
 A password the settings give is proved by SCRAM-SHA-256; with no
@@ -64,14 +64,16 @@ SQLSTATE 08001. `application_name` is sent as the connection attribute
 ## The connection URI
 
 ```text
-turborel://[<user>[:<password>]@][<host>[:<port>][,<host>[:<port>]]...][/][?<setting>=<value>[&<setting>=<value>]...]
+turborel://[<user>[:<password>]@][<host>[:<port>][,<host>[:<port>]]...][/[<database>]][?<setting>=<value>[&<setting>=<value>]...]
 ```
 
 Its parts are percent-encoded, so `p%40ss` is the password `p@ss` and
 `%2Frun%2Fturborel.sock` a Unix socket; an IPv6 address is written in
-brackets. A server serves one database, so the URI names none and has
-no path. A URI of another scheme, of a path, of a setting not in the
-table or of a pair without `=` is refused, SQLSTATE 08001.
+brackets. The path names the database, as the setting `database` does,
+so `/sales` is SALES; empty, or `/` alone, it names none, the server's
+default. A URI of another scheme, of a path of two segments, of a
+setting not in the table or of a pair without `=` is refused, SQLSTATE
+08001.
 
 ## The service file and the password file
 

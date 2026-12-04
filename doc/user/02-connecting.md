@@ -53,7 +53,7 @@ conn.terminate
 ```
 
 ```text
-turborel 0.0.0 (alpha), as ANN
+turborel 0.1.0, as ANN
 ```
 
 The user is read as an identifier, so `ann` connects as ANN.
@@ -100,9 +100,32 @@ authorities of the PEM file `roots:`, the platform's if `platform: true`
 where either is set, else of its own default file and directory, where
 one must be), or both; and, for the mechanism `certificate`, the
 certificate chain of the PEM file `certificate:` and the private key of
-the PEM file `key:`, both named. It speaks TLS 1.2 and 1.3 alone, as
-turborel-client does. A server whose certificate is not trusted, or not
-of the name connected to, fails the handshake, SQLSTATE 08006.
+the PEM file `key:`, both named, or an `Identity` held in memory,
+`identity:`. It takes TLS 1.3 alone unless `least: :tls12`, and offers
+the key exchange groups of `groups:`, in order, by default
+`X25519MLKEM768,X25519,SECP256R1,SECP384R1`; a group the platform's
+OpenSSL lacks is left out, so before OpenSSL 3.5, which has no ML-KEM,
+the hybrid is not offered. A server whose certificate is not trusted, or not
+of the name connected to, or that takes neither the version nor a group
+offered, fails the handshake, SQLSTATE 08006.
+
+`Identity.from_pem(chain, key)` and `Identity.from_der(chain, key)` hold
+a client certificate chain, the client's own first, and its key in
+memory, as from a keychain, presented with no file written. A chain of
+no certificate, a key that cannot be read or is not the certificate's,
+or a certificate expired is refused at once, SQLSTATE 08001. No setting
+names one; `settings.identity =` gives one to the settings, for the
+connections made after. Neither `inspect` nor a failure shows the key.
+
+## Refusals
+
+A server past its connections may refuse one before it reads Hello,
+and the driver gives that Error, 08004, even where Hello could not be
+written. SQLSTATE 08T01 refuses a connection not to be retried, as
+while its database is held: the driver gives it as the server told it,
+never tries that server again on its own, and tries no next host; the
+ActiveRecord adapter makes it `ConnectionRefused`, which it neither
+reconnects nor retries.
 
 ## Timeouts
 
@@ -122,7 +145,12 @@ A connection asks for every capability but compression unless its
 `offer:` says otherwise: `Offers.none`, the protocol's first form;
 `Offers.compressed(offer)`, compression too; `Offers.attribute(offer,
 name, value)`, a connection attribute, the one named `application` the
-program's name. `granted` gives what the server granted. The server
+program's name; `offer.with(database:, role:)`, the database of those
+the server serves, the server's default if none, and the role the
+session begins with, set as SET ROLE sets one, the user's default role
+if none. A database the server does not serve is refused with 08004,
+and a role not granted with 0P000. A default role granted no more is
+passed over, told by a notice of 01T03. `granted` gives what the server granted. The server
 tells the session's settings as it begins: `setting(name)` gives one as
 the server last told it, with no round trip, and `settings` all of them,
 AUTHORIZATION, SCHEMA, READ_ONLY, SERVER_VERSION, SERVER_READ_ONLY,

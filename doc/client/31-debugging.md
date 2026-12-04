@@ -17,13 +17,15 @@ connection.debug_clear(number)
 connection.debug_breakpoints                           # => Array<Debug::Breakpoint>
 connection.debug_wait(timeout = nil)                   # => Debug::Event, or nil
 connection.debug_stack                                 # => Debug::Paused, or nil
-connection.debug_resume(action)                        # :into, :over, :out, :continue
+connection.debug_resume(pause, action)                 # :into, :over, :out, :continue
+connection.debug_text(kind, name, schema: "")          # => Debug::Text
 connection.debug_interrupt
 connection.debug_detach
 
 Turborel::Debug::Breakpoint.new(number:, schema:, name:, line:, condition:)
-Turborel::Debug::Event.new(kind:, paused: nil)          # :paused, :timed_out, :cancelled, :ended
-Turborel::Debug::Paused.new(reason:, breakpoint:, frames:)   # :breakpoint or :step
+Turborel::Debug::Event.new(kind:, paused: nil)          # :paused, :timed_out, :canceled, :ended
+Turborel::Debug::Paused.new(number:, reason:, breakpoint:, failed:, frames:)   # :breakpoint or :step
+Turborel::Debug::Text.new(schema:, specific_name:, text:)
 Turborel::Debug::Frame.new(origin:, visible:, place:, line:, column:, parameters:, variables:, cursors:)
 Turborel::Debug::Origin.new(kind:, specific_schema:, specific_name:, schema:, name:)
 Turborel::Debug::Named.new(name:, type:, value:)
@@ -55,9 +57,10 @@ DEBUG on.
 `debug_wait` gives the next event of the target, waiting at most
 `timeout` seconds, without limit if `nil`, and `nil` if none came. An
 event is `:paused`, its `paused` the target's pause, at a breakpoint
-or at a step's end, with its call stack, the outermost frame first;
-`:timed_out`, paused longer than DEBUGGER.PAUSE_TIMEOUT_MS, it went on
-by itself; `:cancelled`, its statement cancelled while it was paused;
+or at a step's end, numbered from 1, with its call stack, the outermost
+frame first; `:timed_out`, paused longer than DEBUGGER.PAUSE_TIMEOUT_MS,
+it went on by itself; `:canceled`, its statement canceled while it was
+paused;
 or `:ended`, its session ended and the debugger detached. The server
 sends an event only between the debugger's requests. One that comes
 among a request's replies is kept, never ending them, and `debug_wait`
@@ -73,8 +76,16 @@ each name, data type as SQL writes it and value, read as a row's value
 is; a trigger's parameters are its transition variables. Its `cursors`
 give each name, whether it is open, and its query.
 
+The target judges a breakpoint's condition where it is hit, and pauses
+or tells nothing where it is false. A condition that cannot be judged
+pauses the target, its pause's `failed` the error's text, its SQLCODE
+and SQLSTATE first. `debug_text` gives the whole text of a routine's or
+a trigger's definition, named as `debug_break` names it, which lines
+and places count in.
+
 `debug_stack` gives the target's pause again, `nil` while it runs.
-`debug_resume` lets a paused target go on: `:into` to its next
+`debug_resume` lets the target go on from the pause whose `number` it
+names, so a resume never reaches a pause it was not meant for: `:into` to its next
 statement, within a routine it invokes too; `:over` to the next of the
 same frame, or of the one it returns to; `:out` to the next of the
 frame this one returns to; `:continue` to a breakpoint.
@@ -89,9 +100,9 @@ Each refusal keeps the session.
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
 | 08003 | -919 | `debug_attach` of an ID whose connection is not served, or whose session the user may not debug |
-| 42000 | -104 | `debug_break` in a routine the user neither owns nor holds DEBUG on |
+| 42000 | -104 | `debug_break` in, or `debug_text` of, a routine the user neither owns nor holds DEBUG on |
 | 42000 | -103 | `debug_break` of no such routine or line |
-| TBD01 | -910 | A request the target's state does not allow: `debug_resume` of a target not paused, a second `debug_attach`, or any but `debug_id` and `debug_attach` of a connection attached to none |
+| TBD01 | -910 | A request the target's state does not allow: `debug_resume` of a target not paused, of another pause or of one resumed already, a second `debug_attach`, or any but `debug_id` and `debug_attach` of a connection attached to none |
 | 08006 | -919 | `debugger` not granted, nothing sent; a `timeout` given over a stream that cannot be bounded; the connection kept |
 | TB910 | -910 | A `kind` or an `action` none of those named |
 
@@ -121,9 +132,10 @@ event = debugger.debug_wait(10)
 frame = event.paused.frames.last
 p [event.kind, event.paused.reason, frame.origin.name, frame.line, frame.column]
 p (frame.parameters + frame.variables).map { [_1.name, _1.type, _1.value] }
-debugger.debug_resume(:over)
-p debugger.debug_wait(10).paused.frames.last.line
-debugger.debug_resume(:continue)
+debugger.debug_resume(event.paused.number, :over)
+stepped = debugger.debug_wait(10).paused
+p [stepped.number, stepped.frames.last.line]
+debugger.debug_resume(stepped.number, :continue)
 p call.value
 debugger.debug_detach
 p debugger.debug_wait(0.1)
@@ -135,7 +147,7 @@ debugger.terminate
 [1, "ANN", "RAISE_PAY_1", 4, nil]
 [:paused, :breakpoint, "RAISE_PAY", 4, 3]
 [["PCT", "INTEGER", 10], ["N", "INTEGER", 0]]
-5
+[2, 5]
 "00000"
 nil
 ```

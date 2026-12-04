@@ -85,16 +85,34 @@ module Turborel
         debugged(Protocol::Requests.debug(Protocol::Requests::DEBUG_BREAKPOINTS), :breakpoints)
       end
 
-      # Tells the paused target to go on as +action+ says: +:into+ to its
-      # next statement, within a routine it invokes too; +:over+ to the
-      # next of this frame or one it returns to; +:out+ to the next of the
-      # frame it returns to; +:continue+ to a breakpoint.
+      # Tells the target paused at pause +pause+, a Debug::Paused's number,
+      # to go on as +action+ says: +:into+ to its next statement, within a
+      # routine it invokes too; +:over+ to the next of this frame or one it
+      # returns to; +:out+ to the next of the frame it returns to;
+      # +:continue+ to a breakpoint.
       #
+      # @param pause [Integer]
       # @param action [Symbol]
       # @return [void]
-      # @raise [Error] SQLSTATE TBD01 if the target is not paused, or this
-      #   connection is attached to none
-      def debug_resume(action) = debug_done(Protocol::Requests.debug_resume(action))
+      # @raise [Error] SQLSTATE TBD01 if the target is not paused at that
+      #   pause, as of a pause resumed already, or this connection is
+      #   attached to none
+      def debug_resume(pause, action) = debug_done(Protocol::Requests.debug_resume(pause, action))
+
+      # The whole text of the routine of +kind+ named +name+, as
+      # debug_break names one, or of the trigger +name+: what lines and
+      # places count in.
+      #
+      # @param kind [Symbol] +:procedure+, +:function+ or +:trigger+
+      # @param name [String]
+      # @param schema [String] empty for the session's default
+      # @return [Debug::Text]
+      # @raise [Error] SQLCODE -104 if the user holds no DEBUG on it, -103
+      #   if there is no such routine; TBD01 if this connection is attached
+      #   to none
+      def debug_text(kind, name, schema: "")
+        debugged(Protocol::Requests.debug_text(kind, schema, name), :text)
+      end
 
       # Tells the running target to pause at the next statement it runs
       # of a routine the debugger may debug.

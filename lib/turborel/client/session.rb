@@ -8,6 +8,10 @@ module Turborel
     # and what it told, notices, query attributes; ping, reset, change of
     # user and several statements in one request.
     module Session
+      # SQLSTATE of a role refused as a session begins: an invalid role
+      # specification, which closes the connection [PROTOCOL Reset 'W'].
+      ROLE_REFUSED = "0P000"
+
       # @return [Boolean] whether the session's transaction is active, as
       #   the server said after the last statement
       def in_transaction? = @active
@@ -124,37 +128,45 @@ module Turborel
 
       # The session back to its state at login: its transaction rolled
       # back, its prepared statements, cursors, temporary tables and
-      # settings gone, its user and cancel key kept. Statements prepared
-      # before are of no use after.
+      # settings gone, its user and cancel key kept, its role set again as
+      # at login. Statements prepared before are of no use after.
       #
       # @return [void]
-      # @raise [Error] a connection failure: reset not granted, or the
-      #   server gone
+      # @raise [Error] SQLSTATE 0P000 of a role named at login granted no
+      #   more, which closes the connection; a connection failure: reset not
+      #   granted, or the server gone
       def reset
         needs(false, Protocol::Capabilities::RESET)
         send_frame(Protocol::Requests.reset)
-        completion_reply
+        begin
+          completion_reply
+        rescue Error => e
+          raise e unless e.sqlstate == ROLE_REFUSED
+
+          raise lost_by(e)
+        end
         nil
       end
 
       # The connection authenticated again as +user+ by +mechanism+, its
       # session renewed as that user's, as reset renews it, under a new
-      # cancel key, no transaction active after it.
+      # cancel key, no transaction active after it. The new session begins
+      # with the new user's default role, then +role+ if named, as SET
+      # ROLE would set it [PROTOCOL ChangeUser 'U'].
       #
       # @param user [String]
       # @param mechanism [Mechanism]
+      # @param role [String, nil]
       # @return [void]
-      # @raise [Error] the server's refusal, which closes the connection; a
-      #   connection failure: change-user not granted, or the server gone
-      def change_user(user, mechanism)
+      # @raise [Error] the server's refusal, which closes the connection:
+      #   SQLSTATE 0P000 of a role not granted; a connection failure:
+      #   change-user, or role where one is named, not granted, or the
+      #   server gone
+      def change_user(user, mechanism, role: nil)
         needs(false, Protocol::Capabilities::CHANGE_USER)
-        send_frame(Protocol::Requests.change_user(user, mechanism.name, mechanism.initial))
-        loop do
-          reply = expect(Protocol::Replies::Challenge, Protocol::Replies::Ready)
-          return renewed(reply, mechanism) if reply.is_a?(Protocol::Replies::Ready)
-
-          send_frame(Protocol::Requests.answer(mechanism.answer(reply.challenge)))
-        end
+        needs(role.nil?, Protocol::Capabilities::ROLE)
+        send_frame(Protocol::Requests.change_user(user, mechanism.name, mechanism.initial, role:))
+        reauthenticated(mechanism)
       end
 
       # Runs +sql+, several statements, in one request: the server splits
@@ -186,6 +198,19 @@ module Turborel
         raise if @lost
 
         Ran.new(outcomes:, failure: e.failure)
+      end
+
+      # The exchange of a change of user, each challenge answered until
+      # Ready, which renews the session; a refusal fails the connection.
+      def reauthenticated(mechanism)
+        loop do
+          reply = expect(Protocol::Replies::Challenge, Protocol::Replies::Ready)
+          return renewed(reply, mechanism) if reply.is_a?(Protocol::Replies::Ready)
+
+          send_frame(Protocol::Requests.answer(mechanism.answer(reply.challenge)))
+        end
+      rescue Error => e
+        raise lost_by(e)
       end
 
       # Takes the Ready of a change of user: the new authorization, server

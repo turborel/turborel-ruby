@@ -18,7 +18,12 @@ module Turborel
       attr_reader certificate: String?
       attr_reader key: String?
       attr_reader server_name: String?
-      def self.new: (roots: String?, system_roots: bool, certificate: String?, key: String?, server_name: String?) -> instance
+      attr_reader least_version: Symbol
+      attr_reader key_exchange: Array[String]
+      attr_reader identity: Identity?
+      def self.new: (roots: String?, system_roots: bool, certificate: String?, key: String?, server_name: String?,
+                     least_version: Symbol, key_exchange: Array[String], identity: Identity?) -> instance
+      def with: (?identity: Identity?) -> TlsFiles
     end
 
     # How to connect, as settings say.
@@ -55,6 +60,9 @@ module Turborel
       attr_reader target: Symbol
       attr_reader load_balance: Symbol
       attr_reader tls: TlsFiles
+      attr_reader database: String?
+      attr_reader role: String?
+      def identity=: (Identity identity) -> void
       attr_reader key_cache: KeyCache
 
       def self.resolve: (?Options explicit) ?{ (String name) -> String? } -> Settings
@@ -79,6 +87,7 @@ module Turborel
       private
 
       def files: (Options options) -> TlsFiles
+      def named: (Options options) -> void
       def words: (Options options) -> void
       def word: (Options options, String key) -> Symbol
       def first_of: (Host host, OpenSSL::SSL::SSLContext? context, Array[[String, Failure]] tried) -> Connection?
@@ -89,6 +98,7 @@ module Turborel
       def opened: (Target target, Timeouts timeouts) -> [Stream, TlsChannel?, Target]
       def logged_in: (Host host, Target target, [Stream, TlsChannel?] opened, Timeouts timeouts) -> Connection
       def proof: (Host host, Target target) -> Mechanism
+      def proving: (String? password) -> Mechanism
       def offer: () -> Offer
       def of_role: (Connection connection) -> void
     end

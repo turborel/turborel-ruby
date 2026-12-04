@@ -79,7 +79,9 @@ module Turborel
       # role asked [CLIENT Connecting by settings].
       #
       # @return [Connection]
-      # @raise [Error] the one server's failure, if there was one; else
+      # @raise [Error] a refusal not to be retried, SQLSTATE 08T01, as the
+      #   server told it, no host after it tried; the one server's failure,
+      #   if there was one; else
       #   SQLSTATE 08001 saying why each was not kept, 28000 where the last
       #   refused the user; 28000 before any connection of a channel
       #   binding required that cannot be
@@ -112,11 +114,14 @@ module Turborel
       private
 
       # The first connection to one of +host+'s targets, each failure kept
-      # in +tried+; +nil+ if none.
+      # in +tried+; +nil+ if none. A refusal not to be retried, 08T01, is
+      # given at once, no target nor host after it tried.
       def first_of(host, context, tried)
         targets(host, context).each do |label, target|
           return attempt(host, target)
         rescue Error => e
+          raise if e.sqlstate == Error::NOT_RETRIED_SQLSTATE
+
           tried << [label, e.failure]
         end
         nil
@@ -191,13 +196,9 @@ module Turborel
       end
 
       # What proves the user at +host+ over +target+: a password by SCRAM;
-      # with none, the certificate named, else trust.
+      # with none, the certificate named or held in memory, else trust.
       def proof(host, target)
-        password = password_for(host)
-        mechanism = if password then Scram.new(password, binding: channel_binding, cache: key_cache)
-                    elsif tls.certificate then Certificate.new
-                    else Trust.new
-                    end
+        mechanism = proving(password_for(host))
         if channel_binding == :require && !(mechanism.is_a?(Scram) && target.kind == :tls)
           raise Error.of(Error::CONNECTION_FAILURE_SQLCODE, Error::INVALID_AUTHORIZATION_SQLSTATE,
                          "channel binding is required: SCRAM over TLS alone binds one")
@@ -205,11 +206,21 @@ module Turborel
         mechanism
       end
 
+      # The mechanism of +password+ by SCRAM; with none, of the certificate
+      # named or held in memory, else trust.
+      def proving(password)
+        return Scram.new(password, binding: channel_binding, cache: key_cache) if password
+
+        tls.certificate || tls.identity ? Certificate.new : Trust.new
+      end
+
       # What a connection of the settings asks for: every capability but
-      # compression, and the program's name as the attribute application.
+      # compression, the program's name as the attribute application, and
+      # the database and role named.
       def offer
         name = application_name
-        name ? Offers.attribute(Offers.default, APPLICATION, name) : Offers.default
+        offer = name ? Offers.attribute(Offers.default, APPLICATION, name) : Offers.default
+        offer.with(database:, role:)
       end
 
       # Refuses +connection+, ended, if its server is not of the role asked

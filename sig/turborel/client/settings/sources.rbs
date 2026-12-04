@@ -9,6 +9,7 @@ module Turborel
       SERVICE_KEYS: Array[String]
 
       def self.uri: (String uri) -> Options
+      def self.database: (Options options, String path) -> void
       def self.authority_options: (String authority) -> Options
       def self.user_options: (Options options, String userinfo) -> void
       def self.query_pair: (Options options, String pair) -> void

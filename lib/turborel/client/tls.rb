@@ -13,7 +13,10 @@ module Turborel
     # TLS for a client [CLIENT Connecting], by Ruby's openssl: the
     # authorities trusted are those of the files it is given, and the
     # platform's only when asked; the server's certificate is checked
-    # against the name connected to.
+    # against the name connected to. It takes TLS 1.3 alone unless told to
+    # take TLS 1.2 too, and offers the key exchange groups it is given, in
+    # order, those the platform's OpenSSL lacks left out, as an OpenSSL
+    # before 3.5 lacks ML-KEM [CLIENT Versions and key exchange].
     module TLS
       # The label of the keying material tls-exporter binds (RFC 9266 §2).
       EXPORTER_LABEL = "EXPORTER-Channel-Binding"
@@ -21,6 +24,68 @@ module Turborel
       EXPORTER_BYTES = 32
       # The protocol version that exports tls-exporter's keying material.
       TLS13 = "TLSv1.3"
+      # The key exchange groups offered unless told, in order: the hybrid
+      # of X25519 and ML-KEM-768 first, then the curves alone.
+      GROUPS = %w[X25519MLKEM768 X25519 SECP256R1 SECP384R1].freeze
+      # The groups tls_key_exchange may name.
+      KNOWN_GROUPS = %w[X25519MLKEM768 SECP256R1MLKEM768 MLKEM768 MLKEM1024 X25519 SECP256R1 SECP384R1].freeze
+      # The least version of TLS each of tls_least_version's takes.
+      LEAST_VERSIONS = { tls13: OpenSSL::SSL::TLS1_3_VERSION, tls12: OpenSSL::SSL::TLS1_2_VERSION }.freeze
+
+      # The groups +text+ names, by commas, in any case, in order; GROUPS
+      # if +nil+.
+      #
+      # @param text [String, nil]
+      # @return [Array<String>]
+      # @raise [Error] SQLSTATE 08001 of a list of no group, of a name no
+      #   group has, or of a group twice
+      def self.groups_of(text)
+        return GROUPS if text.nil?
+
+        named = text.split(",", -1).map { _1.strip.upcase }
+        why = trouble(named)
+        raise Settings.invalid("tls_key_exchange names #{why}") if why
+
+        named
+      end
+
+      # What is wrong with the groups +named+, if anything.
+      #
+      # @api private
+      # @return [String, nil]
+      def self.trouble(named)
+        unknown = named.find { !KNOWN_GROUPS.include?(_1) }
+        if named.empty? then "no group"
+        elsif unknown then "#{unknown.empty? ? "an empty name" : unknown}, no group of #{KNOWN_GROUPS.join(", ")}"
+        elsif named.uniq.size < named.size then "a group twice"
+        end
+      end
+
+      # Whether the platform's OpenSSL has the key exchange group +group+.
+      #
+      # @param group [String]
+      # @return [Boolean]
+      def self.group_available?(group)
+        OpenSSL::SSL::SSLContext.new.ecdh_curves = group
+        true
+      rescue OpenSSL::SSL::SSLError
+        false
+      end
+
+      # Sets +context+ to take TLS from +least+, +:tls13+ or +:tls12+, and
+      # offer the groups of +groups+ the platform's OpenSSL has, in order.
+      #
+      # @return [void]
+      # @raise [Error] a connection failure if it has none of them
+      def self.offering(context, least, groups)
+        context.min_version = LEAST_VERSIONS.fetch(least)
+        kept = groups.select { group_available?(_1) }
+        if kept.empty?
+          raise Error.connection_failure("TLS offers no key exchange group #{OpenSSL::OPENSSL_LIBRARY_VERSION} has")
+        end
+
+        context.ecdh_curves = kept.join(":")
+      end
 
       # A context trusting the certificate authorities of the PEM file
       # +roots+ and, if +platform+, the platform's, as SSL_CERT_FILE and
@@ -33,16 +98,20 @@ module Turborel
       # @param certificate [String, nil] a PEM file of a certificate chain,
       #   the client's own first
       # @param key [String, nil] a PEM file of its private key
+      # @param offer [Hash] +:least+, +:tls13+, TLS 1.3 alone, the default,
+      #   or +:tls12+; +:groups+, the key exchange groups offered, GROUPS by
+      #   default; +:identity+, an Identity held in memory, presented in
+      #   place of the files
       # @return [OpenSSL::SSL::SSLContext]
-      # @raise [Error] a connection failure if a file cannot be read, or no
-      #   authority is trusted
-      def self.context(roots: nil, platform: false, certificate: nil, key: nil)
+      # @raise [Error] a connection failure if a file cannot be read, no
+      #   authority is trusted, or no group offered is OpenSSL's
+      def self.context(roots: nil, platform: false, certificate: nil, key: nil, **offer)
         context = OpenSSL::SSL::SSLContext.new
-        context.min_version = OpenSSL::SSL::TLS1_2_VERSION
+        offering(context, offer.fetch(:least, :tls13), offer.fetch(:groups, GROUPS))
         context.verify_mode = OpenSSL::SSL::VERIFY_PEER
         context.verify_hostname = true
         context.cert_store = store(roots, platform)
-        present(context, certificate, key) if certificate
+        presenting(context, offer[:identity], certificate, key)
         context
       rescue OpenSSL::OpenSSLError, SystemCallError, IOError => e
         raise Error.connection_failure("cannot make TLS: #{e.message}")
@@ -92,6 +161,16 @@ module Turborel
         found.map { |pem| OpenSSL::X509::Certificate.new(String(pem)) }
       end
 
+      # Sets +context+ to present +identity+, if held, else the chain of the
+      # file +certificate+ and +key+, if named.
+      #
+      # @return [void]
+      def self.presenting(context, identity, certificate, key)
+        return identity.present(context) if identity
+
+        present(context, certificate, key) if certificate
+      end
+
       # Sets +context+ to present the chain of +certificate+ and +key+, which
       # must be named.
       #
@@ -121,13 +200,23 @@ module Turborel
       def self.of_mode(mode, files)
         return nil if mode == :disable
 
-        if files.certificate && !files.key
-          raise Error.connection_failure("a client certificate is presented with its key, and none is named")
-        end
+        keyless!(files)
         return unverified(files) unless %i[verify_ca verify_full].include?(mode)
 
-        context(roots: files.roots, platform: files.system_roots, certificate: files.certificate, key: files.key)
+        context(roots: files.roots, platform: files.system_roots, certificate: files.certificate, key: files.key,
+                least: files.least_version, groups: files.key_exchange, identity: files.identity)
           .tap { |made| made.verify_hostname = mode == :verify_full }
+      end
+
+      # Refuses +files+ that name a client certificate without its key,
+      # unless an identity is held in memory.
+      #
+      # @api private
+      # @return [void]
+      def self.keyless!(files)
+        return unless files.certificate && !files.key && !files.identity
+
+        raise Error.connection_failure("a client certificate is presented with its key, and none is named")
       end
 
       # A context of prefer and require: no certificate checked against an
@@ -136,9 +225,9 @@ module Turborel
       # @return [OpenSSL::SSL::SSLContext]
       def self.unverified(files)
         context = OpenSSL::SSL::SSLContext.new
+        offering(context, files.least_version, files.key_exchange)
         context.verify_mode = OpenSSL::SSL::VERIFY_NONE
-        certificate = files.certificate
-        present(context, certificate, files.key) if certificate
+        presenting(context, files.identity, files.certificate, files.key)
         context
       rescue OpenSSL::OpenSSLError, SystemCallError, IOError => e
         raise Error.connection_failure("cannot make TLS: #{e.message}")

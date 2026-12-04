@@ -6,14 +6,14 @@ body:
     attributes:
       value: |
         Check CONFORMANCE.md first: a row not yet done is open work, and the choices listed there are not departures.
-        The spec is turborel's doc/client/05-protocol.md; turborel-client's features are in doc/client/02-library.md and 02-library-connections.md. Where the spec and turborel-client's code differ, the code is right.
+        The spec is turborel's doc/client/05-protocol.md; turborel-client's features are in doc/client/03-library.md and 04-library-connections.md. Where the spec and turborel-client's code differ, the code is right.
   - type: dropdown
     id: source
     attributes:
       label: Departs from
       options:
         - The protocol spec (05-protocol.md)
-        - turborel-client's behaviour or its chapters (02-library.md, 02-library-connections.md)
+        - turborel-client's behaviour or its chapters (03-library.md, 04-library-connections.md)
     validations:
       required: true
   - type: input

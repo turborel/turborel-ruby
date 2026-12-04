@@ -2,6 +2,8 @@ module Turborel
   module Client
     # What a connection's session tells and how it is controlled.
     module Session : Wire
+      ROLE_REFUSED: String
+
       @active: bool
       @next_statement: Integer
       @autocommit: bool
@@ -33,12 +35,13 @@ module Turborel
       def forget_prepared: () -> void
       def ping: () -> nil
       def reset: () -> nil
-      def change_user: (String user, Mechanism mechanism) -> nil
+      def change_user: (String user, Mechanism mechanism, ?role: String?) -> nil
       def query_many: (String sql) -> Ran
 
       private
 
       def ran: (Array[Rows | Completion] outcomes) -> Ran
+      def reauthenticated: (Mechanism mechanism) -> nil
       def renewed: (Protocol::Replies::Ready ready, Mechanism mechanism) -> nil
     end
   end

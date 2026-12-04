@@ -146,7 +146,7 @@ conn.terminate
 [CLIENT Running statements], [CLIENT Prepared statements], [CLIENT XML
 values], [CLIENT UUIDs], [CLIENT What the server tells] and [CLIENT
 Controlling the session] of [The Client
-Library](https://github.com/turborel/turborel/blob/main/doc/client/02-library.md).
+Library](https://github.com/turborel/turborel/blob/main/doc/client/03-library.md).
 
 ## SEE ALSO
 

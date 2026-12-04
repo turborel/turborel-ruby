@@ -18,9 +18,13 @@ Turborel::Client::Connection.open_within(io, user:, mechanism:, timeouts: DEFAUL
 Turborel::Client::Targets.tcp(host, port = 7422)
 Turborel::Client::Targets.local(path)
 Turborel::Client::Targets.tls(host, port, server_name:, context:)
-Turborel::Client::TLS.context(roots: nil, platform: false, certificate: nil, key: nil)
+Turborel::Client::TLS.context(roots: nil, platform: false, certificate: nil, key: nil,
+                              least: :tls13, groups: TLS::GROUPS, identity: nil)
+Turborel::Client::Identity.from_pem(chain, key) | .from_der(chain, key)
 Turborel::Client::Timeouts.new(connect:, read:)
 Turborel::Client::Offers.default | .none | .compressed(offer) | .attribute(offer, name, value)
+offer.with(database: nil, role: nil)
+connection.change_user(user, mechanism, role: nil)
 
 Turborel::Client::Trust.new
 Turborel::Client::Password.new(password)
@@ -51,8 +55,12 @@ transaction open, and a copy under way, then ends the session as
 loses the connection is passed over, the connection closed. `terminate`
 ends the session with no rollback, its transaction as
 SESSION.COMMIT_AT_END says, ON by default, so committed, and reads past
-a Notice or a Status to the Error a failing commit sends. [Connecting](../user/02-connecting.md)
-tells the mechanisms, TLS, timeouts and what a connection is told.
+a Notice or a Status to the Error a failing commit sends. An Error the
+server sends before it reads Hello is given though Hello could not be
+written. [Connecting](../user/02-connecting.md) tells the mechanisms,
+TLS and its versions, groups and identities held in memory, the
+database and role a connection names, the refusals, timeouts and what a
+connection is told.
 
 The SCRAM key cache keeps the keys a password derived after a login, so
 a later login meeting the same salt and iterations skips their slow
@@ -68,7 +76,9 @@ gives its hits and misses. A cache may be shared by threads.
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
 | 28000 | -919 | A password or SCRAM over plain TCP, before anything is sent; credentials the server refuses; a SCRAM server whose final signature is wrong, or an exchange that `binding: :require` cannot bind |
-| 08004 | -919 | The server refuses the connection, as one past its SERVER.MAX_CONNECTIONS |
+| 08004 | -919 | The server refuses the connection, as one past its SERVER.MAX_CONNECTIONS, before or after Hello, or one naming a database it does not serve |
+| 08T01 | -919 | The server refuses the connection not to be retried, as while its database is held, at login or in reply to the next request |
+| 0P000 | -104 | A role named at login, ChangeUser or Reset that is none or not granted, the connection closed |
 | 08006 | -919 | A server that cannot be reached, a failed TLS handshake, a wait past its timeout, a reply too long or malformed, a closed connection |
 | TB910 | -910 | A channel binding not among `:prefer`, `:disable` and `:require` |
 
@@ -95,9 +105,9 @@ Capabilities], [PROTOCOL Cancel 'Z'] and [PROTOCOL Terminate 'X'] of
 [The Native Protocol](https://github.com/turborel/turborel/blob/main/doc/client/05-protocol.md);
 [CLIENT Connecting], [CLIENT Timeouts], [CLIENT What a connection asks
 for], [CLIENT What the server tells] and [CLIENT The SCRAM key cache] of
-[The Client Library](https://github.com/turborel/turborel/blob/main/doc/client/02-library.md)
+[The Client Library](https://github.com/turborel/turborel/blob/main/doc/client/03-library.md)
 and
-[Settings, Pipelines and Pools](https://github.com/turborel/turborel/blob/main/doc/client/02-library-connections.md).
+[Connection Settings, Pipelines and Pools](https://github.com/turborel/turborel/blob/main/doc/client/04-library-connections.md).
 
 ## SEE ALSO
 

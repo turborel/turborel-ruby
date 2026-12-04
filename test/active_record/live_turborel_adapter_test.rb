@@ -217,7 +217,7 @@ module ActiveRecord
 
       # Verifies: [DESIGN] D2 connecting: by a URL alone; a user refused, a
       # server not reached, as ActiveRecord's errors; whether a database can
-      # be reached.
+      # be reached, the default or the one database: names.
       def test_connecting
         ActiveRecord::Base.establish_connection(config(port: 1))
         assert_raises(ConnectionNotEstablished) { ActiveRecord::Base.lease_connection.execute("VALUES 1") }
@@ -228,6 +228,8 @@ module ActiveRecord
         assert_raises(ConnectionNotEstablished) { TurborelAdapter.new_client(config(port: 1)) }
         assert_equal [true, false], [TurborelAdapter.database_exists?(config),
                                      TurborelAdapter.database_exists?(config(port: 1))]
+        assert_equal [true, false], [TurborelAdapter.database_exists?(config(database: ::Turborel::LiveServer::SALES)),
+                                     TurborelAdapter.database_exists?(config(database: "nosuch"))]
       end
 
       # Verifies: [DESIGN] D2 SQL as Turborel reads it: names in double

@@ -5,7 +5,7 @@ require "test_helper"
 module Turborel
   module Protocol
     # Turborel's sample frames, test/fixtures/protocol-frames.tsv, a copy of
-    # its doc/client/05-protocol-frames.tsv at 45cb0d7f, byte for byte
+    # its doc/client/05-protocol-frames.tsv at 3a07189e, byte for byte
     # (RULES.md D17).
     class SampleFramesTest < Minitest::Test
       include TestSupport
@@ -42,7 +42,7 @@ module Turborel
       def test_the_file_as_laid_out
         all = samples
 
-        assert_equal 167, all.size
+        assert_equal 173, all.size
         assert_equal all.size, all.map(&:name).uniq.size
         directions = %w[client server]
 
@@ -168,12 +168,16 @@ module Turborel
         {
           "hello-ping" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", capabilities: ["ping"]),
           "hello-none" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", capabilities: []),
-          "hello-every" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", attributes:,
+          "hello-every" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", tail: { attributes: },
                                           capabilities: %w[status describe cursors compression declared-types]),
           "hello-attribute-longest" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", capabilities: [],
-                                                      attributes: [["a" * 64, "v" * 1024]]),
+                                                      tail: { attributes: [["a" * 64, "v" * 1024]] }),
           "hello-attributes-most" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", capabilities: [],
-                                                    attributes: Array.new(32) { ["a#{_1}", ""] }),
+                                                    tail: { attributes: Array.new(32) { ["a#{_1}", ""] } }),
+          "hello-database" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", capabilities: [],
+                                             tail: { database: "SALES" }),
+          "hello-role" => Requests.hello(user: "ANN", mechanism: "trust", initial: "", capabilities: [],
+                                         tail: { role: "CLERK" }),
           "hello-scram" => Requests.hello(user: "ANN", mechanism: "scram-sha-256", initial: "n,,n=,r=abc",
                                           capabilities: []),
           "answer" => Requests.answer("c=biws,r=abc,p=xyz"), "answer-empty" => Requests.answer(""),
@@ -188,8 +192,9 @@ module Turborel
           "debug-detach" => Requests.debug(Requests::DEBUG_DETACH),
           "debug-break" => Requests.debug_break(:procedure, "ANN", "RAISE_PAY", 4, "PCT > 5"),
           "debug-clear" => Requests.debug_clear(1), "debug-breakpoints" => Requests.debug(Requests::DEBUG_BREAKPOINTS),
-          "debug-resume" => Requests.debug_resume(:over), "debug-interrupt" => Requests.debug(Requests::DEBUG_INTERRUPT),
-          "debug-stack" => Requests.debug(Requests::DEBUG_STACK)
+          "debug-resume" => Requests.debug_resume(1, :over),
+          "debug-interrupt" => Requests.debug(Requests::DEBUG_INTERRUPT), "debug-stack" => Requests.debug(Requests::DEBUG_STACK),
+          "debug-text" => Requests.debug_text(:procedure, "ANN", "RAISE_PAY")
         }
       end
 
@@ -217,6 +222,7 @@ module Turborel
           "lob-append" => Requests.lob_append(4, "\xC3".b), "lob-free" => Requests.lob_free(4),
           "lob-hold" => Requests.lob_hold(3), "ping" => Requests.ping, "reset" => Requests.reset,
           "change-user" => Requests.change_user("BOB", "password", "secret"),
+          "change-user-role" => Requests.change_user("BOB", "password", "secret", role: "CLERK"),
           "copy-in" => Requests.copy_in("S.T", %w[ID NAME], ends: true),
           "copy-in-every-column" => Requests.copy_in("T", [], ends: false),
           "copy-data" => Requests.copy_data([["1", nil], %w[2 b]]),
@@ -283,8 +289,9 @@ module Turborel
       # decoded as their meanings say: a connection's ID, a breakpoint, the
       # breakpoints, a target running, and a pause at breakpoint 1 of one
       # frame of ANN.RAISE_PAY at line 4, column 3, PCT 10, N null, cursor
-      # C closed, given again by Event paused; Event timed out, cancelled
-      # and ended.
+      # C closed, its number 1, given again by Event paused; a pause whose
+      # condition failed, its error's text; a routine's text; Event timed
+      # out, canceled and ended.
       def debugged
         breakpoint = Debug::Breakpoint.new(number: 1, schema: "ANN", name: "RAISE_PAY", line: 4, condition: nil)
 
@@ -293,13 +300,19 @@ module Turborel
         paused = decoded("debugged-stack").value
         frame = paused.frames.first
 
-        assert_equal [:breakpoint, 1, 1], [paused.reason, paused.breakpoint, paused.frames.size]
+        assert_equal [1, :breakpoint, 1, nil, 1],
+                     [paused.number, paused.reason, paused.breakpoint, paused.failed, paused.frames.size]
         assert_equal [:procedure, "ANN", "RAISE_PAY", "ANN", "RAISE_PAY"], frame.origin.to_h.values
         assert_equal [true, 4, 3], [frame.visible, frame.line, frame.column]
         assert_equal([%w[PCT INTEGER] + [10], %w[N INTEGER] + [nil], ["C", false, "SELECT ID FROM STAFF"]],
                      [frame.parameters, frame.variables, frame.cursors].map { _1.first.to_h.values })
         assert_equal Debug::Event.new(kind: :paused, paused:), decoded("event-paused")
-        assert_equal(%i[timed_out cancelled ended], %w[timed-out cancelled ended].map { decoded("event-#{_1}").kind })
+        assert_equal(%i[timed_out canceled ended], %w[timed-out canceled ended].map { decoded("event-#{_1}").kind })
+        failed = decoded("event-paused-failed").paused
+
+        assert_equal [2, :breakpoint, 1, "no Z", []], failed.to_h.values
+        assert_equal ["ANN", "RAISE_PAY", "CREATE PROCEDURE RAISE_PAY ()\nBEGIN\nEND"],
+                     decoded("debugged-text").value.to_h.values
       end
     end
   end

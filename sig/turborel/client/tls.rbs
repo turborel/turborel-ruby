@@ -13,7 +13,17 @@ module Turborel
       EXPORTER_BYTES: Integer
       TLS13: String
 
-      def self.context: (?roots: String?, ?platform: bool, ?certificate: String?, ?key: String?) -> OpenSSL::SSL::SSLContext
+      GROUPS: Array[String]
+      KNOWN_GROUPS: Array[String]
+      LEAST_VERSIONS: Hash[Symbol, Integer]
+
+      def self.groups_of: (String? text) -> Array[String]
+      def self.trouble: (Array[String] named) -> String?
+      def self.keyless!: (TlsFiles files) -> void
+      def self.group_available?: (String group) -> bool
+      def self.offering: (OpenSSL::SSL::SSLContext context, Symbol least, Array[String] groups) -> void
+      def self.context: (?roots: String?, ?platform: bool, ?certificate: String?, ?key: String?, **untyped offer) -> OpenSSL::SSL::SSLContext
+      def self.presenting: (OpenSSL::SSL::SSLContext context, Identity? identity, String? certificate, String? key) -> void
       def self.store: (String? roots, bool platform) -> OpenSSL::X509::Store
       def self.authorities: (String path) -> Array[OpenSSL::X509::Certificate]
       def self.platform_authorities: (OpenSSL::X509::Store store) -> void

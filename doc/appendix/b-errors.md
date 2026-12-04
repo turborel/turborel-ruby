@@ -35,16 +35,17 @@ gives where turborel-client has none.
 
 | Class | What | Ends the connection |
 |---|---|---|
-| 01 | A warning: a statement's completion, a condition, or a notice, as 01T01 when Reset or ChangeUser rolls a transaction back | no |
+| 01 | A warning: a statement's completion, a condition, or a notice, as 01T01 when Reset or ChangeUser rolls a transaction back, and 01T03 when a default role granted no more is passed over | no |
 | 02 | No data: SQLCODE 100, 02000, a statement that found no row | no |
 | 07 | A dynamic SQL error: 07001, values short of the parameters | no |
-| 08 | A connection exception: 08004, a connection refused, as a login during a database's reopen, to be tried again, never credentials refused; 08006, a connection failure, as a session of an earlier service the server refuses; 08003, a debugger's attach to a connection it may not see | yes, but 08003 |
+| 08 | A connection exception: 08004, a connection refused, as a login during a database's reopen, past the server's connections or of a database it does not serve, to be tried again, never credentials refused; 08T01, a connection refused not to be retried, at that server or the next, as while its database is held; 08006, a connection failure, as a session of an earlier service the server refuses; 08003, a debugger's attach to a connection it may not see | yes, but 08003 |
 | 0A | A feature not supported | no |
 | 22 | A data exception: 2200W, a value with no serialization, among the class's states | no |
 | 23 | An integrity constraint violation | no |
 | 24 | An invalid cursor state: 24000, a cursor open or not as the call needs | no |
 | 26 | An invalid SQL statement name: 26000, no such prepared statement | no |
 | 28 | Invalid authorization: 28000, credentials refused | as the connection is made |
+| 0P | An invalid role specification: 0P000, a role named as a session begins, at login, ChangeUser or Reset, that is none or not granted | yes, there |
 | 42 | A syntax error or access rule violation: 42000, run directly or prepared, or a breakpoint in a routine the user holds no DEBUG on | no |
 | 40 | A transaction rollback: 40002, a commit that fails | no |
 | TB | Turborel's own: TB920, SQLCODE -920, a statement cancelled; TBR01, a replica that had not applied REPLICATION.READ_AFTER's position in time; TBD01, SQLCODE -910, a debugger's request its target's state does not allow | no |

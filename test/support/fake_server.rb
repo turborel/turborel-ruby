@@ -61,7 +61,7 @@ module Turborel
 
       # Writes a Ready of +capabilities+, the key sixteen 7s.
       def ready(capabilities = [], authorization: "ANN")
-        body = Protocol::Writer.new.str(authorization).raw("\x07" * 16).strs(capabilities).str("turborel 0.0.0 (alpha)")
+        body = Protocol::Writer.new.str(authorization).raw("\x07" * 16).strs(capabilities).str("turborel 0.1.0")
         write(Protocol::Frame.encode("R".ord, body.to_s))
       end
 

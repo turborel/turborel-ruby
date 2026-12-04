@@ -18,7 +18,8 @@ settings.connect                                                  # => Connectio
 settings.password_for(host)                                       # => String, or nil
 settings.hosts  settings.user  settings.password  settings.tls_mode  settings.channel_binding
 settings.application_name  settings.connect_timeout  settings.passfile  settings.target
-settings.load_balance  settings.tls  settings.key_cache
+settings.load_balance  settings.tls  settings.key_cache  settings.database  settings.role
+settings.identity = identity
 
 Turborel::Client::Options.new(hash = {})   options.set(name, value)   options[name]   options.over(lower)
 Turborel::Client::Options.environment { |variable| ... }          # => Options
@@ -38,14 +39,18 @@ program's from a `turborel://` URI. Settings are read into Ruby values:
 `:require`; `target` as `:any`, `:read_write` or `:read_only`;
 `load_balance` as `:disable` or `:random`; `connect_timeout` in whole
 seconds, `nil` for no limit; `hosts` as `Host`s, each of its port, or of
-the port of its place in `port`, or of the one port given, or 7422.
-`inspect` never shows the password.
+the port of its place in `port`, or of the one port given, or 7422;
+`database` and `role` as named, the URI's path naming the database;
+`tls` with `least_version`, `:tls13` or `:tls12`, `key_exchange`, the
+groups in order, and `identity`, which `identity=` sets. `inspect` never
+shows the password.
 
 `connect` tries each host in order, or in a random order under
 `load_balance=random`, at each address its name resolves to, over TLS as
 `tls_mode` says, the user proved by SCRAM-SHA-256 of the password the
 settings or the password file give, else by the certificate named, else
-trusted, and keeps the first server of the role `target` asks; its
+trusted, and keeps the first server of the role `target` asks, a
+refusal of 08T01 given at once, no host after it tried; its
 connections share the settings' `key_cache`. `password_for` gives the
 password proved at a host. `Role.of` gives the role a connection's
 session sees: from its status SERVER_READ_ONLY, else from
@@ -55,7 +60,8 @@ INFORMATION_SCHEMA.REPLICAS, asked as its own transaction.
 
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
-| 08001 | -919 | A setting that cannot be read; a URI that is not one; a service file that cannot be read, has a malformed line, or no section of the name; no user named; a server not of the role asked; several servers, none kept, each named with why |
+| 08T01 | -919 | A server refusing the connection not to be retried, the hosts after it not tried |
+| 08001 | -919 | A setting that cannot be read, as a `tls_least_version` not 1.2 or 1.3 or a `tls_key_exchange` of no group, an unknown one or one twice; a URI that is not one, as of a path of two segments; a service file that cannot be read, has a malformed line, or no section of the name; no user named; a server not of the role asked; several servers, none kept, each named with why |
 | 28000 | -919 | A password over plain TCP, before it is sent; channel binding required by settings that cannot bind, before any proof; the last of several servers refusing the user |
 | 08006 | -919 | One server, that cannot be reached or whose TLS handshake fails; a verifying TLS mode with no authority trusted; a client certificate named without its key |
 
@@ -79,7 +85,7 @@ p settings
 [CLIENT The connection URI], [CLIENT The service file], [CLIENT The
 password file], [CLIENT Several servers], [CLIENT TLS by mode] and
 [CLIENT The SCRAM key cache] of [Settings, Pipelines and
-Pools](https://github.com/turborel/turborel/blob/main/doc/client/02-library-connections.md).
+Pools](https://github.com/turborel/turborel/blob/main/doc/client/04-library-connections.md).
 
 ## SEE ALSO
 

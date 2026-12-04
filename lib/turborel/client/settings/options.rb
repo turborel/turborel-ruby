@@ -11,14 +11,16 @@ module Turborel
       # file write them.
       KEYS = %w[
         host port user password tls_mode channel_binding application_name connect_timeout service service_file
-        passfile target load_balance tls_roots tls_system_roots tls_certificate tls_key server_name
+        passfile target load_balance tls_roots tls_system_roots tls_certificate tls_key server_name tls_least_version
+        tls_key_exchange database role
       ].freeze
       # The environment's variables, each the setting it gives.
       ENVIRONMENT = {
         "TURBOREL_HOST" => "host", "TURBOREL_PORT" => "port", "TURBOREL_USER" => "user",
         "TURBOREL_PASSWORD" => "password", "TURBOREL_TLS_MODE" => "tls_mode",
         "TURBOREL_APPLICATION_NAME" => "application_name", "TURBOREL_CONNECT_TIMEOUT" => "connect_timeout",
-        "TURBOREL_SERVICE" => "service", "TURBOREL_SERVICE_FILE" => "service_file", "TURBOREL_PASSFILE" => "passfile"
+        "TURBOREL_SERVICE" => "service", "TURBOREL_SERVICE_FILE" => "service_file", "TURBOREL_PASSFILE" => "passfile",
+        "TURBOREL_DATABASE" => "database", "TURBOREL_ROLE" => "role"
       }.freeze
 
       # No settings, or those of +values+, a Hash of names and texts.

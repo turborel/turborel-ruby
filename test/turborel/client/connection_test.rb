@@ -83,6 +83,131 @@ module Turborel
         assert_equal "the user or the password is wrong", error.message
       end
 
+      # A stream the server closed after its refusal: a write fails, and a
+      # read gives what the server sent first.
+      class Refused
+        def initialize(sent) = @sent = sent.b
+        def write(_bytes) = raise(Errno::EPIPE)
+        def flush = nil
+        def close = nil
+
+        def readpartial(size)
+          raise EOFError if @sent.empty?
+
+          @sent.slice!(0, size)
+        end
+      end
+
+      # Verifies: [PROTOCOL A refusal before Hello] a server's Error sent
+      # before it read Hello, which could not be written, given as the
+      # failure, 08004 past its connections; a write that fails with no
+      # Error sent, a connection failure.
+      # Verifies: [PROTOCOL A refusal not to be retried] 08T01 at login given
+      # whole, as the server told it; in reply to a session's next request,
+      # the connection lost.
+      def test_refusals_before_and_at_hello
+        refusal = Protocol::Writer.new.i32(-919).str("08004").str("too many connections").flag(false).flag(false)
+        frame = Protocol::Frame.encode("E".ord, refusal.flag(false).to_s)
+        refused = assert_fails([-919, "08004"]) do
+          Connection.open(Refused.new(frame), user: "ann", mechanism: Trust.new)
+        end
+
+        assert_equal "too many connections", refused.message
+        assert_fails { Connection.open(Refused.new(""), user: "ann", mechanism: Trust.new) }
+        held = FakeServer.new do |peer|
+          peer.frame
+          peer.error(-919, "08T01", "held by the operator: back at noon")
+        end
+        error = assert_fails([-919, "08T01"]) { connect(held) }
+
+        assert_equal "held by the operator: back at noon", error.message
+        later = FakeServer.new do |peer|
+          peer.frame
+          peer.ready
+          peer.frame
+          peer.error(-919, "08T01", "held by the operator")
+        end
+        connection = connect(later)
+
+        assert_fails([-919, "08T01"]) { connection.query("VALUES 1") }
+        assert_predicate connection, :lost?
+      end
+
+      # Verifies: [PROTOCOL Opening a connection] a Notice of 01T03 before
+      # Ready, the user's default role passed over, kept as any notice is;
+      # Hello's tail 21 database and 22 role sent as the offer names them.
+      # Verifies: [PROTOCOL Hello 'H'] tags 21 and 22, of the database and
+      # the role.
+      def test_a_role_passed_over_and_hello_names
+        server = FakeServer.new do |peer|
+          peer.frame => [_, hello]
+          peer.notice("01T03", "the default role AUDITOR was passed over")
+          peer.ready([Protocol::Capabilities::NOTICES])
+          peer.frame
+          hello
+        end
+        offer = Offers.default.with(capabilities: [], database: "SALES", role: "CLERK")
+        connection = connect(server, offer:)
+
+        assert_equal ["01T03"], connection.take_notices.map(&:sqlstate)
+        connection.terminate
+
+        assert server.join.end_with?(writer.u8(21).str("SALES").u8(22).str("CLERK").to_s)
+      end
+
+      # Verifies: [PROTOCOL ChangeUser 'U'] tag 22 names the new session's
+      # role, needing role granted, else refused before anything is sent;
+      # a ChangeUser refused fails the connection.
+      # Verifies: [PROTOCOL Reset 'W'] a Reset refused with 0P000, a role
+      # granted no more, closes the connection.
+      def test_roles_at_change_user_and_reset
+        server = FakeServer.new do |peer|
+          peer.frame
+          peer.ready(%w[change-user reset role])
+          peer.frame => [_, changed]
+          peer.ready(%w[change-user reset role], authorization: "BOB")
+          peer.frame
+          peer.error(-919, "0P000", "the role CLERK is granted to BOB no more")
+          changed
+        end
+        connection = connect(server)
+        connection.change_user("bob", Trust.new, role: "CLERK")
+
+        assert_equal "BOB", connection.authorization
+        assert_fails([-919, "0P000"]) { connection.reset }
+        assert_predicate connection, :lost?
+
+        assert server.join.end_with?(writer.u8(22).str("CLERK").to_s)
+        plain = FakeServer.new do |peer|
+          peer.frame
+          peer.ready(%w[change-user])
+          peer.frame
+          peer.error(-919, "28000", "the user or the password is wrong")
+        end
+        connection = connect(plain)
+
+        assert_fails { connection.change_user("bob", Trust.new, role: "CLERK") }
+        assert_fails([-919, "28000"]) { connection.change_user("bob", Trust.new) }
+        assert_predicate connection, :lost?
+      end
+
+      # Verifies: [PROTOCOL Reset 'W'] a Reset refused otherwise than of
+      # its role keeps the connection.
+      def test_a_reset_refused_keeps_the_connection
+        kept = FakeServer.new do |peer|
+          peer.frame
+          peer.ready(%w[reset])
+          peer.frame
+          peer.error(-900, "0A000", "not now")
+          peer.frame
+        end
+        refusing = connect(kept)
+
+        assert_fails([-900, "0A000"]) { refusing.reset }
+        refute_predicate refusing, :lost?
+        refusing.terminate
+      end
+
       # Verifies: [PROTOCOL Error 'E'] an Error of class 08 but 08003, or of
       # class 28 as the connection is made, ends the connection.
       def test_errors_that_end_the_connection

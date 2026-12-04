@@ -1,0 +1,17 @@
+module Turborel
+  module Client
+    # A client certificate and key held in memory.
+    class Identity
+      @certificates: Array[OpenSSL::X509::Certificate]
+      @key: OpenSSL::PKey::PKey
+
+      def self.from_pem: (String chain, String key) -> Identity
+      def self.from_der: (Array[String] chain, String key) -> Identity
+      def self.certificate: (String bytes) -> OpenSSL::X509::Certificate
+      def self.private_key: (String bytes) -> OpenSSL::PKey::PKey
+      def initialize: (Array[OpenSSL::X509::Certificate] certificates, OpenSSL::PKey::PKey key) -> void
+      def present: (OpenSSL::SSL::SSLContext context) -> void
+      def inspect: () -> String
+    end
+  end
+end

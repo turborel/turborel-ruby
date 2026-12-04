@@ -8,7 +8,8 @@ module Turborel
       def debug_break: (Symbol kind, String name, Integer line, ?schema: String, ?condition: String?) -> Debug::Breakpoint
       def debug_clear: (Integer number) -> void
       def debug_breakpoints: () -> Array[Debug::Breakpoint]
-      def debug_resume: (Symbol action) -> void
+      def debug_resume: (Integer pause, Symbol action) -> void
+      def debug_text: (Symbol kind, String name, ?schema: String) -> Debug::Text
       def debug_interrupt: () -> void
       def debug_stack: () -> Debug::Paused?
       def debug_wait: (?Numeric? timeout) -> Debug::Event?

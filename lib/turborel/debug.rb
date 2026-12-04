@@ -19,9 +19,17 @@ module Turborel
     Breakpoint = Data.define(:number, :schema, :name, :line, :condition)
 
     # A pause of the target, at a breakpoint or at a step's end: its
-    # +reason+, +:breakpoint+ or +:step+, the +breakpoint+'s number, +nil+
-    # of a step, and its call stack's +frames+, the outermost first.
-    Paused = Data.define(:reason, :breakpoint, :frames)
+    # +number+, counted from 1 in its target, which a resume names; its
+    # +reason+, +:breakpoint+ or +:step+; the +breakpoint+'s number, +nil+
+    # of a step; +failed+, the error's text, its SQLCODE and SQLSTATE
+    # first, where the breakpoint's condition could not be judged, else
+    # +nil+; and its call stack's +frames+, the outermost first.
+    Paused = Data.define(:number, :reason, :breakpoint, :failed, :frames)
+
+    # A routine's or a trigger's definition: its +schema+, its
+    # +specific_name+, and its whole +text+, which lines and places count
+    # in.
+    Text = Data.define(:schema, :specific_name, :text)
 
     # A frame of the call stack, a run of a routine's or a trigger's body:
     # its +origin+, +nil+ of a statement run directly; whether it is
@@ -47,8 +55,8 @@ module Turborel
 
     # What the debugger hears of its target, unasked: +kind+ +:paused+,
     # with the Paused +paused+; +:timed_out+, paused longer than
-    # DEBUGGER.PAUSE_TIMEOUT_MS, it went on by itself; +:cancelled+, its
-    # statement cancelled while it was paused; or +:ended+, its session
+    # DEBUGGER.PAUSE_TIMEOUT_MS, it went on by itself; +:canceled+, its
+    # statement canceled while it was paused; or +:ended+, its session
     # ended and the debugger detached.
     Event = Data.define(:kind, :paused)
 

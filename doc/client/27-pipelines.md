@@ -68,7 +68,7 @@ conn.terminate
 [PROTOCOL Requests] of [The Native
 Protocol](https://github.com/turborel/turborel/blob/main/doc/client/05-protocol.md);
 [CLIENT Pipelines] of [Settings, Pipelines and
-Pools](https://github.com/turborel/turborel/blob/main/doc/client/02-library-connections.md).
+Pools](https://github.com/turborel/turborel/blob/main/doc/client/04-library-connections.md).
 
 ## SEE ALSO
 

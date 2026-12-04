@@ -38,6 +38,10 @@ module Turborel
       DECLARED = 19
       # (see ATTRIBUTES)
       CALLED = 20
+      # (see ATTRIBUTES)
+      DATABASE = 21
+      # (see ATTRIBUTES)
+      ROLE = 22
       # The most attributes a message takes [PROTOCOL The tail].
       MAX_ATTRIBUTES = 32
       # The longest name of an attribute, in bytes [PROTOCOL The tail].

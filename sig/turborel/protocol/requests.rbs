@@ -2,6 +2,8 @@ module Turborel
   module Protocol
     # Every request the client sends [PROTOCOL Requests].
     module Requests
+      type hello_tail = { ?attributes: Tail::attributes, ?database: String?, ?role: String? }
+
       VERSION: Integer
       HELLO: Integer
       ANSWER: Integer
@@ -32,6 +34,7 @@ module Turborel
       DEBUG_RESUME: Integer
       DEBUG_INTERRUPT: Integer
       DEBUG_STACK: Integer
+      DEBUG_TEXT: Integer
       LOB_READ: Integer
       LOB_CREATE: Integer
       LOB_APPEND: Integer
@@ -43,7 +46,7 @@ module Turborel
       NO_ATTRIBUTES: Tail::attributes
 
       def self.hello: (user: String, mechanism: String, initial: String, capabilities: Array[String],
-                       ?attributes: Tail::attributes) -> String
+                       ?tail: hello_tail) -> String
       def self.answer: (String answer) -> String
       def self.query: (String sql, ends: bool, ?attributes: Tail::attributes, ?multi: bool) -> String
       def self.prepare: (Integer statement, String sql) -> String
@@ -62,14 +65,15 @@ module Turborel
       def self.debug_attach: (Integer id) -> String
       def self.debug_break: (Symbol kind, String schema, String name, Integer line, String? condition) -> String
       def self.debug_clear: (Integer number) -> String
-      def self.debug_resume: (Symbol action) -> String
+      def self.debug_resume: (Integer pause, Symbol action) -> String
+      def self.debug_text: (Symbol kind, String schema, String name) -> String
       def self.cancel: (String key) -> String
       def self.terminate: () -> String
       def self.describe_statement: (Integer statement) -> String
       def self.describe_cursor: (Integer statement, Integer cursor) -> String
       def self.ping: () -> String
       def self.reset: () -> String
-      def self.change_user: (String user, String mechanism, String initial) -> String
+      def self.change_user: (String user, String mechanism, String initial, ?role: String?) -> String
       def self.copy_in: (String table, Array[String] columns, ends: bool) -> String
       def self.copy_data: (Array[Array[untyped]] rows) -> String
       def self.copy_end: (abandon: bool) -> String

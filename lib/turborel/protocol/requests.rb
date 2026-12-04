@@ -79,6 +79,8 @@ module Turborel
       DEBUG_INTERRUPT = 7
       # (see DEBUG_IDENTIFY)
       DEBUG_STACK = 8
+      # (see DEBUG_IDENTIFY)
+      DEBUG_TEXT = 9
       # What a Describe describes.
       DESCRIBE_STATEMENT = 0
       # (see DESCRIBE_STATEMENT)
@@ -89,12 +91,18 @@ module Turborel
       NO_ATTRIBUTES = Array.new(0).freeze
 
       # Hello: version u32, user, mechanism, the mechanism's first bytes,
-      # the capabilities asked for, then tail 1, the attributes.
+      # the capabilities asked for, then of +tail+ tag 1, its
+      # +:attributes+, tag 21, its +:database+, and tag 22, its +:role+,
+      # each where given.
       #
       # @return [String] the frame
-      def self.hello(user:, mechanism:, initial:, capabilities:, attributes: NO_ATTRIBUTES)
+      def self.hello(user:, mechanism:, initial:, capabilities:, tail: {})
         writer = Writer.new.u32(VERSION).str(user).str(mechanism).bytes(initial).strs(capabilities)
-        Tail.put_attributes(writer, attributes)
+        Tail.put_attributes(writer, tail.fetch(:attributes, NO_ATTRIBUTES))
+        database = tail[:database]
+        role = tail[:role]
+        writer.u8(Tail::DATABASE).str(database) if database
+        writer.u8(Tail::ROLE).str(role) if role
         Frame.encode(HELLO, writer.to_s)
       end
 
@@ -194,11 +202,20 @@ module Turborel
       # @return [String] the frame of Debug's clear: a breakpoint's number
       def self.debug_clear(number) = Frame.encode(DEBUG, Writer.new.u8(DEBUG_CLEAR).u32(number).to_s)
 
+      # @param pause [Integer] the pause's number
       # @param action [Symbol] +:into+, +:over+, +:out+ or +:continue+
-      # @return [String] the frame of Debug's resume: the action u8
-      def self.debug_resume(action)
+      # @return [String] the frame of Debug's resume: the pause u64, then
+      #   the action u8
+      def self.debug_resume(pause, action)
         code = Debug::ACTIONS.fetch(action) { raise Error.misused("#{action.inspect} is no way to go on") }
-        Frame.encode(DEBUG, Writer.new.u8(DEBUG_RESUME).u8(code).to_s)
+        Frame.encode(DEBUG, Writer.new.u8(DEBUG_RESUME).u64(pause).u8(code).to_s)
+      end
+
+      # @param kind [Symbol] +:procedure+, +:function+ or +:trigger+
+      # @return [String] the frame of Debug's text: kind u8, schema, name
+      def self.debug_text(kind, schema, name)
+        code = Debug::KINDS.fetch(kind) { raise Error.misused("#{kind.inspect} is no kind of routine") }
+        Frame.encode(DEBUG, Writer.new.u8(DEBUG_TEXT).u8(code).str(schema).str(name).to_s)
       end
 
       # @param key [String] the 16 bytes Ready gave
@@ -228,9 +245,12 @@ module Turborel
       # @return [String] the frame of Reset, a header alone
       def self.reset = Frame.encode(RESET, "")
 
-      # @return [String] the frame of ChangeUser: user, mechanism, initial
-      def self.change_user(user, mechanism, initial)
-        Frame.encode(CHANGE_USER, Writer.new.str(user).str(mechanism).bytes(initial).to_s)
+      # @return [String] the frame of ChangeUser: user, mechanism, initial,
+      #   then tail 22, the role, where given
+      def self.change_user(user, mechanism, initial, role: nil)
+        writer = Writer.new.str(user).str(mechanism).bytes(initial)
+        writer.u8(Tail::ROLE).str(role) if role
+        Frame.encode(CHANGE_USER, writer.to_s)
       end
 
       # @param table [String] the table as SQL names it

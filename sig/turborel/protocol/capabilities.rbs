@@ -24,6 +24,8 @@ module Turborel
       PARAMETER_MODES: String
       DEBUGGER: String
       COLUMNS: String
+      DATABASE: String
+      ROLE: String
       ALL: Array[String]
 
       def self.known: (Array[String] names) -> Array[String]

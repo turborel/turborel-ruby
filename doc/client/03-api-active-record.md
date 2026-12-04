@@ -33,7 +33,8 @@ The adapter is registered as `turborel` as the gem is required where
 ActiveRecord is loaded, as Bundler requires it in a Rails application,
 and as its own file is required. Its configuration's keys are the
 connection settings of `Turborel::Client::Options`, by the same names,
-`username` naming the user, or a `url`, a `turborel://` URI;
+`username` naming the user and `database` the database, or a `url`, a
+`turborel://` URI;
 `statement_limit` bounds the statements kept prepared, 1000 by default.
 Each connection is a `Turborel::Connection`, its autocommit on outside a
 transaction.
@@ -103,6 +104,7 @@ A failure is ActiveRecord's error, its `cause` the driver's
 | ActiveRecord's error | The driver's failure |
 |---|---|
 | `ConnectionNotEstablished` | A connection that could not be made; `DatabaseConnectionError` of a user refused, SQLSTATE 28000 |
+| `Turborel::ConnectionRefused` | 08T01, a connection refused not to be retried, at connecting or after; ActiveRecord neither reconnects nor retries it |
 | `ConnectionFailed` | Class 08, the connection lost |
 | `RecordNotUnique` | 23000, a PRIMARY KEY or UNIQUE constraint violated |
 | `InvalidForeignKey` | 23000, a FOREIGN KEY violated |

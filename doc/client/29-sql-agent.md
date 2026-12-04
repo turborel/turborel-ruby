@@ -75,7 +75,7 @@ agent.terminate
 ## STANDARD
 
 [CLIENT The SQL-agent] of [The Client
-Library](https://github.com/turborel/turborel/blob/main/doc/client/02-library.md).
+Library](https://github.com/turborel/turborel/blob/main/doc/client/03-library.md).
 
 ## SEE ALSO
 

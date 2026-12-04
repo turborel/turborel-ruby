@@ -21,22 +21,30 @@ module Turborel
       SERVICE_KEYS = %w[service service_file].freeze
 
       # The settings the connection URI +uri+ gives: its user, password,
-      # hosts and query, each percent-encoded (RFC 3986 §2.1).
+      # hosts, database, its path, and query, each percent-encoded (RFC
+      # 3986 §2.1). A path empty, or / alone, names no database.
       #
       # @param uri [String]
       # @return [Options]
       # @raise [Error] SQLSTATE 08001 if it is not one: another scheme, a
-      #   path, a key of no setting, a pair without =, bad encoding
+      #   path of two segments, a key of no setting, a pair without =, bad
+      #   encoding
       def self.uri(uri)
         raise Settings.invalid("a connection URI begins with #{SCHEME}") unless uri.start_with?(SCHEME)
 
         before, _, query = uri.delete_prefix(SCHEME).partition("?")
         authority, _, path = before.partition("/")
-        raise Settings.invalid("a connection URI names no database, so has no path, not /#{path}") unless path.empty?
-
         options = authority_options(authority)
+        database(options, path)
         query.split("&").reject(&:empty?).each { |pair| query_pair(options, pair) }
         options
+      end
+
+      # Sets the database a URI's +path+ names, if any: one segment.
+      def self.database(options, path)
+        raise Settings.invalid("a connection URI's path names one database, not #{path}") if path.include?("/")
+
+        options.set("database", decode(path)) unless path.empty?
       end
 
       # The user, password and hosts of a URI's authority.

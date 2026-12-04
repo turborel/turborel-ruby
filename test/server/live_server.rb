@@ -19,6 +19,8 @@ module Turborel
     # The port the live tests take, turborel-ruby's own, unless
     # TURBOREL_TEST_PORT says.
     PORT = 17_437
+    # The database the server serves beside its default, of ANN alone.
+    SALES = "sales"
     # The users and their passwords: ANN owns the database.
     USERS = { "ann" => "ann's password", "bob" => "bob's password" }.freeze
     # How long the server has to start, in seconds.
@@ -57,6 +59,7 @@ module Turborel
       dir = Dir.mktmpdir("turborel-ruby-live")
       certificates = Certificates.write(dir)
       USERS.each { |user, password| add_user(dir, user, password) }
+      add_user(dir, "ann", USERS.fetch("ann"), database: SALES)
       port = Integer(ENV.fetch("TURBOREL_TEST_PORT", PORT.to_s), 10)
       socket = Gem.win_platform? ? PIPE : File.join(dir, "sock")
       pid = spawn_server(dir, port, socket, certificates)
@@ -66,11 +69,13 @@ module Turborel
                   client_key: certificates[:client_key], pid:)
     end
 
-    # Makes ANN's schema, where the live tests make their tables.
+    # Makes ANN's schema, where the live tests make their tables, and lets
+    # ANN sign in by certificate as by password.
     def self.schema(port)
       connection = Client.connect("127.0.0.1", port, user: "ann", mechanism: Client::Trust.new)
       connection.query("CREATE SCHEMA AUTHORIZATION ANN")
       connection.query("COMMIT")
+      connection.query("ALTER USER ANN SIGN IN BY PASSWORD OR CERTIFICATE")
       connection.terminate
     end
 
@@ -100,10 +105,11 @@ module Turborel
       end
     end
 
-    # Adds +user+ of +password+ to the database in +dir+, ANN its owner.
-    def self.add_user(dir, user, password)
-      args = command(dir, "--dir", File.join(dir, "db"), "--set", "SERVER.PASSWORD_ITERATIONS=10000",
-                     "user", "add", user)
+    # Adds +user+ of +password+ to the database +database+ in +dir+, ANN
+    # its owner, local clients trusted.
+    def self.add_user(dir, user, password, database: "db")
+      args = command(dir, "--dir", File.join(dir, database), "--set", "SERVER.PASSWORD_ITERATIONS=10000",
+                     "--set", "SERVER.TRUST_LOCAL=ON", "user", "add", user)
       args << "--owner" if user == "ann"
       IO.popen(args, "r+", err: File::NULL) do |io|
         io.puts(password, password)
@@ -120,7 +126,7 @@ module Turborel
       log = File.join(dir, "out.txt")
       settings = { "PORT" => port, "TRUST_LOCAL" => "ON", "SOCKET" => socket, "TLS" => "ON", "LOGIN_DELAY_MS" => 0,
                    "TLS_CERTIFICATE" => certificates[:server], "TLS_KEY" => certificates[:server_key],
-                   "TLS_CLIENT_CA" => certificates[:ca] }
+                   "TLS_CLIENT_CA" => certificates[:ca], "DATABASES" => "#{SALES.upcase}=#{File.join(dir, SALES)}" }
       sets = settings.flat_map { |name, value| ["--set", "SERVER.#{name}=#{value}"] }
       pid = Process.spawn(*command(dir, "--dir", File.join(dir, "db"), *sets, "--log", File.join(dir, "server.log")),
                           out: log, err: log)

@@ -52,7 +52,7 @@ module Turborel
 
         assert_fails(CORRUPT) { connection.query("SELECT N FROM T") }
         assert_equal "02000", connection.query("DELETE FROM T").sqlstate
-        assert_equal [:cancelled, :timed_out, nil], Array.new(3) { connection.debug_wait(0.05)&.kind }
+        assert_equal [:canceled, :timed_out, nil], Array.new(3) { connection.debug_wait(0.05)&.kind }
         assert_equal 7, connection.debug_id
         connection.debug_detach
 
@@ -94,14 +94,14 @@ module Turborel
         assert_equal [2, "S", "F_1", 3, "X > 1"], set.to_h.values
         assert_equal [[set], nil], [connection.debug_breakpoints, connection.debug_stack]
         connection.debug_clear(2)
-        connection.debug_resume(:out)
+        connection.debug_resume(3, :out)
         connection.debug_interrupt
         assert_fails { connection.debug_stack }
         assert_predicate connection, :lost?
         sent = server.join.map { |kind, body| [kind.chr, body.unpack1("H*")] }
 
         assert_equal [%w[V 03010100000053010000004603000000010500000058203e2031], %w[V 05], %w[V 08],
-                      %w[V 0402000000], %w[V 0602], %w[V 07], %w[V 08]], sent
+                      %w[V 0402000000], %w[V 06030000000000000002], %w[V 07], %w[V 08]], sent
       end
 
       # Verifies: [CLIENT Debugging routines] debug_wait takes a Notice
@@ -153,7 +153,7 @@ module Turborel
         assert_fails { connection.debug_id }
         assert_fails { connection.debug_wait(1) }
         assert_fails(MISUSED) { connection.debug_break(:view, "V", 1) }
-        assert_fails(MISUSED) { connection.debug_resume(:sideways) }
+        assert_fails(MISUSED) { connection.debug_resume(1, :sideways) }
         refute_predicate connection, :lost?
         connection.terminate
 

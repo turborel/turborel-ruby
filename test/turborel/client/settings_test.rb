@@ -47,11 +47,12 @@ module Turborel
       end
 
       # Verifies: [CLIENT The connection URI] a URI of another scheme, of a
-      # path, of a key that names no setting, of a pair without =, or of a %
-      # not followed by two hexadecimal digits is refused (08001); so is a
-      # word no setting takes, a port that is no number, and no user.
+      # path of two segments, of a key that names no setting, of a pair
+      # without =, or of a % not followed by two hexadecimal digits is
+      # refused (08001); so is a word no setting takes, a port that is no
+      # number, and no user.
       def test_a_malformed_uri_or_setting_is_refused
-        ["other://a@b", "turborel://a@b/db", "turborel://a@b/?colour=red", "turborel://a@b/?tls_mode",
+        ["other://a@b", "turborel://a@b/db/x", "turborel://a@b/?colour=red", "turborel://a@b/?tls_mode",
          "turborel://a%4@b", "turborel://a%ff@b"].each do |uri|
           assert_fails(UNABLE) { Sources.uri(uri) }
         end
@@ -244,6 +245,39 @@ module Turborel
 
           assert_equal "secret", password.call(linked)
         end
+      end
+
+      # Verifies: [CLIENT The connection URI] a URI's path names the
+      # database, percent-decoded, as the setting database and
+      # TURBOREL_DATABASE do, the URI's over the environment's; a path empty
+      # or / alone names none.
+      # Verifies: [CLIENT Connecting by settings] the settings database and
+      # role, from a URI, the program or TURBOREL_DATABASE and
+      # TURBOREL_ROLE; tls_least_version and tls_key_exchange, TLS 1.3
+      # alone and the default groups unless told; 1.1 refused (08001).
+      def test_the_database_role_and_tls_offered
+        named = ->(uri, pairs = {}) { resolve(Sources.uri(uri), pairs) }
+
+        assert_equal(["sales", "\"Hr Db\"", nil, nil],
+                     %w[turborel://ann@h/sales turborel://ann@h/%22Hr%20Db%22?tls_mode=disable turborel://ann@h/
+                        turborel://ann@h].map { named.call(_1).database })
+        assert_equal %w[hr sales hr], [named.call("turborel://ann@h/", "TURBOREL_DATABASE" => "hr"),
+                                       named.call("turborel://ann@h/sales", "TURBOREL_DATABASE" => "hr"),
+                                       named.call("turborel://ann@h/?database=hr")].map(&:database)
+        assert_equal(["clerk", "clerk", "auditor", nil],
+                     [named.call("turborel://ann@h/?role=clerk"),
+                      named.call("turborel://ann@h?role=clerk", "TURBOREL_ROLE" => "auditor"),
+                      named.call("turborel://ann@h", "TURBOREL_ROLE" => "auditor"), named.call("turborel://ann@h")]
+                       .map(&:role))
+        offered = named.call("turborel://ann@db/?tls_least_version=1.2&tls_key_exchange=mlkem1024,SECP384R1").tls
+
+        plain = named.call("turborel://ann@db").tls
+
+        assert_equal [:tls13, TLS::GROUPS], [plain.least_version, plain.key_exchange]
+        assert_equal [:tls12, %w[MLKEM1024 SECP384R1]], [offered.least_version, offered.key_exchange]
+        refused = assert_fails(UNABLE) { named.call("turborel://ann@db/?tls_least_version=1.1") }
+
+        assert_equal "tls_least_version is 1.1, not one of 1.2, 1.3", refused.message
       end
     end
   end

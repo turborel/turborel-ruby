@@ -5,9 +5,17 @@ module Turborel
     # What a connection asks for as it opens [CLIENT What a connection
     # asks for]: the capabilities, by name; the connection's attributes,
     # each a name and a value, which the server shows in
-    # INFORMATION_SCHEMA.CONNECTION_ATTRIBUTES; and the shortest request
-    # sent compressed, once compression is granted.
-    Offer = Data.define(:capabilities, :attributes, :compress_from)
+    # INFORMATION_SCHEMA.CONNECTION_ATTRIBUTES; the shortest request sent
+    # compressed, once compression is granted; and the +database+ of those
+    # the server serves and the +role+ the session sets as it begins, each
+    # +nil+ for the server's default and the user's [PROTOCOL Hello 'H'].
+    Offer = Data.define(:capabilities, :attributes, :compress_from, :database, :role)
+
+    # What a connection asks for, of no database or role unless told.
+    class Offer
+      # An offer, +database+ and +role+ nil unless given.
+      def initialize(capabilities:, attributes:, compress_from:, database: nil, role: nil) = super
+    end
 
     # The connection attribute that names the program.
     APPLICATION = "application"

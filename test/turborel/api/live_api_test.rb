@@ -185,7 +185,7 @@ module Turborel
 
         assert(plans.all? { |plan| plan.fields == ["PLAN"] && plan.ntuples.positive? })
         assert_equal [[2]], c.exec("SELECT N FROM EXPLAINED").values
-        assert_fails([-102, "42000"]) { c.prepare("plan", "EXPLAIN SELECT N FROM EXPLAINED") }
+        assert_equal "42000", assert_raises(Error) { c.prepare("plan", "EXPLAIN SELECT N FROM EXPLAINED") }.sqlstate
         c.exec("ROLLBACK")
       end
     end

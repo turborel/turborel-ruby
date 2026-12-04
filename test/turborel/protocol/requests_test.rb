@@ -24,7 +24,7 @@ module Turborel
       # connection's attributes.
       def test_hello_carries_its_attributes
         hello = Requests.hello(user: "A", mechanism: "m", initial: "\x01", capabilities: [],
-                               attributes: [%w[application x]])
+                               tail: { attributes: [%w[application x]] })
 
         assert hello.end_with?(writer.u8(1).u32(1).str("application").str("x").to_s)
         assert_equal Requests::VERSION, hello.byteslice(5, 4).unpack1("V")

@@ -9,14 +9,15 @@ module Turborel
     # @api private
     module DebugFields
       # What a Debugged answers, by its code.
-      ANSWERS = { 0 => :connection, 1 => :breakpoint, 2 => :breakpoints, 3 => :stack }.freeze
+      ANSWERS = { 0 => :connection, 1 => :breakpoint, 2 => :breakpoints, 3 => :stack, 4 => :text }.freeze
       # An Event's kinds, by their codes.
-      EVENTS = { 0 => :paused, 1 => :timed_out, 2 => :cancelled, 3 => :ended }.freeze
+      EVENTS = { 0 => :paused, 1 => :timed_out, 2 => :canceled, 3 => :ended }.freeze
       # Why a target paused, by its code.
       REASONS = { 0 => :breakpoint, 1 => :step }.freeze
 
       # Debugged's what and its body: a connection's ID, a breakpoint, the
-      # breakpoints, or the stack, a Paused or +nil+ of a target running.
+      # breakpoints, the stack, a Paused or +nil+ of a target running, or a
+      # routine's Text.
       #
       # @param reader [Reader]
       # @return [Array(Symbol, Object)]
@@ -26,6 +27,7 @@ module Turborel
                 when :connection then reader.u64
                 when :breakpoint then breakpoint(reader)
                 when :breakpoints then reader.counted { breakpoint(reader) }
+                when :text then Debug::Text.new(schema: reader.str, specific_name: reader.str, text: reader.str)
                 else reader.flag ? pause(reader) : nil
                 end
         [what, value]
@@ -50,15 +52,18 @@ module Turborel
                               condition: reader.flag ? reader.str : nil)
       end
 
-      # A pause: its reason, a breakpoint's number u32 if one, then its
-      # frames, the outermost first.
+      # A pause: its number u64, its reason, a breakpoint's number u32 if
+      # one, the error string if its failed flag says, then its frames,
+      # the outermost first.
       #
       # @param reader [Reader]
       # @return [Debug::Paused]
       def self.pause(reader)
+        number = reader.u64
         reason = code(reader, REASONS, "no pause is for the reason")
-        number = reason == :breakpoint ? reader.u32 : nil
-        Debug::Paused.new(reason:, breakpoint: number, frames: reader.counted { frame(reader) })
+        breakpoint = reason == :breakpoint ? reader.u32 : nil
+        failed = reader.flag ? reader.str : nil
+        Debug::Paused.new(number:, reason:, breakpoint:, failed:, frames: reader.counted { frame(reader) })
       end
 
       # A frame: its origin if it has one, visible flag, its place if

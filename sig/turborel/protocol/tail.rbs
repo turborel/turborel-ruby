@@ -15,6 +15,8 @@ module Turborel
       TIME: Integer
       DECLARED: Integer
       CALLED: Integer
+      DATABASE: Integer
+      ROLE: Integer
       MAX_ATTRIBUTES: Integer
       MAX_ATTRIBUTE_NAME: Integer
       MAX_ATTRIBUTE_VALUE: Integer

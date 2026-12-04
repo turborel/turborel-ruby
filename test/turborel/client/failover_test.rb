@@ -137,6 +137,24 @@ module Turborel
         alone.join
       end
 
+      # Verifies: [PROTOCOL A refusal not to be retried] 08T01 at the first
+      # host is given as the server told it, the host after it never tried.
+      # Verifies: [CLIENT Several servers] 08T01 ends the connecting at once.
+      def test_a_refusal_not_to_be_retried
+        held = FakeServer.new do |peer|
+          peer.frame
+          peer.error(-919, "08T01", "the database is held")
+        end
+        listener = TCPServer.new("127.0.0.1", 0)
+        uri = "turborel://ann@127.0.0.1:#{held.port},127.0.0.1:#{listener.addr[1]}/?tls_mode=disable"
+        error = assert_fails([-919, "08T01"]) { settings(uri).connect }
+
+        assert_equal "the database is held", error.message
+        assert_nil(listener.accept_nonblock(exception: false).then { _1 == :wait_readable ? nil : _1 })
+        listener.close
+        held.join
+      end
+
       # Verifies: [CLIENT TLS by mode] prefer: TLS if the server takes it,
       # else plain TCP, connecting again after a failed handshake.
       def test_prefer_connects_again_over_plain_tcp
@@ -165,7 +183,8 @@ module Turborel
       # verify-full the authorities trusted, the name checked of
       # verify-full alone; a client certificate needing its key.
       def test_tls_by_mode
-        files = TlsFiles.new(roots: nil, system_roots: true, certificate: nil, key: nil, server_name: nil)
+        files = TlsFiles.new(roots: nil, system_roots: true, certificate: nil, key: nil, server_name: nil,
+                             least_version: :tls13, key_exchange: TLS::GROUPS, identity: nil)
 
         assert_nil TLS.of_mode(:disable, files)
         assert_equal OpenSSL::SSL::VERIFY_NONE, TLS.of_mode(:require, files).verify_mode

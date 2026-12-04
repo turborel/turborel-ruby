@@ -21,7 +21,7 @@ module Turborel
       #   told it
       attr_reader :authorization
 
-      # @return [String] the server's product, as "turborel 0.0.0 (alpha)"
+      # @return [String] the server's product, as "turborel 0.1.0"
       attr_reader :server
 
       # @return [Array<String>] the capabilities the server granted, in
@@ -103,8 +103,9 @@ module Turborel
       # @return [void]
       # @api private
       def log_in(user, mechanism, offer)
-        send_frame(Protocol::Requests.hello(user:, mechanism: mechanism.name, initial: mechanism.initial,
-                                            capabilities: offer.capabilities, attributes: offer.attributes))
+        tail = { attributes: offer.attributes, database: offer.database, role: offer.role } #: Protocol::Requests::hello_tail
+        hello(Protocol::Requests.hello(user:, mechanism: mechanism.name, initial: mechanism.initial,
+                                       capabilities: offer.capabilities, tail:))
         loop do
           reply = receive
           return ready(reply, mechanism, offer) if reply.is_a?(Protocol::Replies::Ready)
@@ -225,6 +226,30 @@ module Turborel
           raise failed(reply.failure)
         else raise lose("the server sent no Ready")
         end
+      end
+
+      # Sends +frame+, Hello. A server may refuse a connection before it
+      # reads Hello, with one Error, and close [PROTOCOL A refusal before
+      # Hello]; so where Hello cannot be written, the frame the server sent
+      # is read, and its Error given if it is one, the connection lost.
+      def hello(frame)
+        @stream.write_all(frame)
+      rescue Error => e
+        refusal = begin
+          kind, body = next_frame_unlost
+          reply = Protocol::Replies.decode(kind, body)
+          reply.failure if reply.is_a?(Protocol::Replies::ErrorReply)
+        rescue Error
+          nil
+        end
+        raise lost_by(refusal ? Error.new(refusal) : Error.connection_failure("cannot send: #{e.message}"))
+      end
+
+      # The next frame, read though the connection is not yet lost nor
+      # anything sent: its kind and body.
+      def next_frame_unlost
+        kind, length = Protocol::Frame.decode_header(@stream.read_exactly(Protocol::Frame::HEADER_BYTES), @max_body)
+        [kind, @stream.read_exactly(length)]
       end
 
       # Takes Ready: the session's authorization, cancel key, capabilities
