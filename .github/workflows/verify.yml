@@ -44,10 +44,13 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: Take the nightly server (Linux)
+      # The engine the live tests run on, named in the log: the nightly
+      # image's digest and the turborel commit it was built from.
+      - name: Engine image
         if: runner.os == 'Linux'
         run: |
-          docker pull "$NIGHTLY"
+          docker pull --quiet "$NIGHTLY"
+          docker inspect --format '{{index .RepoDigests 0}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$NIGHTLY"
           echo "TURBOREL_TEST_SERVER=docker:$NIGHTLY" >> "$GITHUB_ENV"
       # The checks of `rake verify`, a step each, so a failure names its
       # check.
@@ -73,9 +76,12 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
-      - name: Take the nightly server
+      # The engine the live tests run on, named in the log: the nightly
+      # image's digest and the turborel commit it was built from.
+      - name: Engine image
         run: |
-          docker pull "$NIGHTLY"
+          docker pull --quiet "$NIGHTLY"
+          docker inspect --format '{{index .RepoDigests 0}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$NIGHTLY"
           echo "TURBOREL_TEST_SERVER=docker:$NIGHTLY" >> "$GITHUB_ENV"
       - name: Coverage
         run: bundle exec rake coverage
