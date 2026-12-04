@@ -34,7 +34,7 @@ module Turborel
         by("turborel://ann@#{base}/?tls_mode=disable") do |c|
           assert_equal [:tcp, "ANN"], [c.target.kind, c.authorization]
         end
-        by("turborel://ann@#{base}/") { |c| assert_equal :tls, c.target.kind }
+        by("turborel://ann@#{base}/?tls_mode=prefer") { |c| assert_equal :tls, c.target.kind }
         by("turborel://bob:#{secret("bob")}@#{base}/?tls_mode=require") { |c| assert_equal "BOB", c.authorization }
         assert_fails([-919, "28000"]) { by("turborel://bob:#{secret("bob")}@#{base}/?tls_mode=disable") { nil } }
       end
@@ -58,17 +58,46 @@ module Turborel
         by("turborel://ann:#{secret("ann")}@#{base}/?tls_mode=require&channel_binding=require") do |c|
           assert_equal "ANN", c.authorization
         end
-        assert_fails([-919, "28000"]) { by("turborel://ann@#{base}/?channel_binding=require") { nil } }
+        assert_fails([-919, "28000"]) { by("turborel://ann@#{base}/?tls_mode=require&channel_binding=require") { nil } }
+      end
+
+      # Verifies: [CLIENT Where settings come from] tls_mode verify-full and,
+      # for SCRAM over TLS it verifies, channel_binding require by default:
+      # a password proved bound over TLS whose authority tls_roots names.
+      # Verifies: [CLIENT TLS by mode] a refusal of the default says why and
+      # what to do: no authority trusted, or a certificate not of the
+      # server's name, trust the authority by tls_roots or name a weaker
+      # mode knowingly; a server offering no TLS, plain TCP by a mode chosen
+      # knowingly.
+      def test_the_defaults_verify_and_bind
+        by("turborel://ann:#{secret("ann")}@localhost:#{server.port}/?tls_roots=#{server.ca}") do |c|
+          assert_equal [:tls, "ANN"], [c.target.kind, c.authorization]
+        end
+        untrusted = assert_fails { by("turborel://ann@#{base}/") { nil } }
+        misnamed = assert_fails { by("turborel://ann@#{base}/?tls_roots=#{server.ca}&server_name=wrong") { nil } }
+
+        assert_match(/tls_mode verify-full verifies .*tls_roots.*weaker tls_mode knowingly/, untrusted.message)
+        assert_match(/certificate does not verify: trust the authority .*tls_roots.*weaker tls_mode knowingly/,
+                     misnamed.message)
+        LiveServer.another("TLS" => "OFF") do |port|
+          plain = assert_fails { by("turborel://ann@127.0.0.1:#{port}/?tls_roots=#{server.ca}") { nil } }
+
+          assert_match(/offers no TLS here: .*tls_mode disable or prefer/, plain.message)
+        end
       end
 
       # Verifies: [CLIENT Several servers] a server that cannot be reached
       # passed for the next; target read-write keeping a server alone,
       # read-only refusing it (08001); the role its session sees.
       def test_several_servers_and_roles
-        by("turborel://ann@127.0.0.1:1,#{base}/?target=read-write&connect_timeout=5") do |c|
+        by("turborel://ann@127.0.0.1:1,#{base}/?target=read-write&connect_timeout=5&tls_mode=disable") do |c|
           assert_equal :read_write, Role.of(c)
         end
-        refused = assert_fails([-919, "08001"]) { by("turborel://ann@#{base}/?target=read-only") { nil } }
+        refused = assert_fails([-919, "08001"]) do
+          by("turborel://ann@#{base}/?target=read-only&tls_mode=disable") do
+            nil
+          end
+        end
 
         assert_equal "the server is read-write, and read-only is asked", refused.message
       end

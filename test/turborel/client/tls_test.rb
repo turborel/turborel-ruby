@@ -125,6 +125,25 @@ module Turborel
           assert_equal "the client certificate of CN=ANN expired at 2001-01-01 00:00:00 UTC", expired.message
         end
       end
+
+      # Verifies: [CLIENT TLS by mode] a refusal of the default verify-full
+      # says why and what to do: no authority trusted, name one by
+      # tls_roots, trust the platform's, or a weaker mode knowingly; a
+      # certificate that does not verify, trust its authority or a weaker
+      # mode; a server offering no TLS, plain TCP by a mode chosen
+      # knowingly; another failure, no advice.
+      def test_the_default_refusal_says_what_to_do
+        files = TlsFiles.new(roots: nil, system_roots: false, certificate: nil, key: nil, server_name: nil,
+                             least_version: :tls13, key_exchange: TLS::GROUPS, identity: nil)
+        none = assert_fails { TLS.of_mode(:verify_full, files) }
+
+        assert_match(/tls_mode verify-full verifies .*by tls_roots, .*tls_system_roots, .*weaker tls_mode knowingly/,
+                     none.message)
+        assert_equal([TLS::CERTIFICATE_ADVICE, TLS::NO_TLS_ADVICE, TLS::NO_TLS_ADVICE, ""],
+                     [OpenSSL::SSL::SSLError.new("certificate verify failed"), EOFError.new,
+                      OpenSSL::SSL::SSLError.new("wrong version number"), OpenSSL::SSL::SSLError.new("no shared group")]
+                       .map { TLS.advice(_1) })
+      end
     end
   end
 end

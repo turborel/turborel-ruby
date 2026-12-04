@@ -73,13 +73,15 @@ The standard API, a plain API of connections, results and prepared statements:
 ```ruby
 require "turborel"
 
-conn = Turborel.connect("turborel://ann@db.example/?tls_mode=verify-full")
+conn = Turborel.connect("turborel://ann@db.example/?tls_roots=/etc/turborel/ca.pem")
 conn.exec_params("SELECT ID, NAME FROM STAFF WHERE ID < ?", [3]).each do |row|
   puts "#{row["ID"]} #{row["NAME"]}"
 end
 conn.close
 ```
 
+A connection verifies the server's certificate unless told, against
+the authority `tls_roots` names, and SCRAM binds itself to that TLS.
 `close` rolls back a transaction left open before it ends the session,
 so closing never commits.
 

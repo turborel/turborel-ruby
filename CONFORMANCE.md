@@ -11,7 +11,7 @@ protocol, `doc/client/05-protocol.md`; the client library,
 `doc/client/03-library.md`; and its settings, pipelines and pools,
 `doc/client/04-library-connections.md`. Each section here is one of
 theirs, and each row cites its heading as the tests cite it (RULES.md
-D6). The headings are those of Turborel's main at 3bcad7bf. Last come
+D6). The headings are those of Turborel's main at adc4b861. Last come
 the rows of this driver's standard API (RULES.md D2).
 
 **Done** means the driver's code for the row exists and is tested by
@@ -58,8 +58,8 @@ The same in every driver; the status of each row is in its table.
 |---|---|
 | The protocol | 297 |
 | The client library | 107 |
-| Settings, pipelines and pools | 82 |
-| All but the standard API | 493 |
+| Settings, pipelines and pools | 90 |
+| All but the standard API | 494 |
 
 ---
 
@@ -832,8 +832,8 @@ From `doc/client/04-library-connections.md`, Connection Settings, Pipelines and 
 | C-OPT-2 | `port`: one for all, or one each; 7422 | `[CLIENT Where settings come from]` | done |
 | C-OPT-3 | `user`: none: it must be given | `[CLIENT Where settings come from]` | done |
 | C-OPT-4 | `password`: the password file's | `[CLIENT Where settings come from]` | done |
-| C-OPT-5 | `tls_mode`: `prefer` | `[CLIENT Where settings come from]` | done |
-| C-OPT-6 | `channel_binding`: `prefer` | `[CLIENT Where settings come from]` | done |
+| C-OPT-5 | `tls_mode`: `verify-full`; a Unix socket or named pipe uses no TLS whatever the mode | `[CLIENT Where settings come from]` | done |
+| C-OPT-6 | `channel_binding`: `require` for SCRAM over TLS that `verify-ca` or `verify-full` verifies, else `prefer` | `[CLIENT Where settings come from]` | done |
 | C-OPT-7 | `application_name`: sent as the connection attribute `application`; none | `[CLIENT Where settings come from]` | done |
 | C-OPT-8 | `connect_timeout`: whole seconds, 0 for no limit; 30 | `[CLIENT Where settings come from]` | done |
 | C-OPT-9 | `service`: none | `[CLIENT Where settings come from]` | done |
@@ -846,7 +846,7 @@ From `doc/client/04-library-connections.md`, Connection Settings, Pipelines and 
 | C-OPT-16 | `tls_certificate` and `tls_key`: none | `[CLIENT Where settings come from]` | done |
 | C-OPT-17 | `server_name`: the host's | `[CLIENT Where settings come from]` | done |
 | C-OPT-18 | Layers: the program's options or URI, then the service file's section, then the environment, then the defaults | `[CLIENT Where settings come from]` | done |
-| C-OPT-19 | TURBOREL_HOST, _PORT, _USER, _PASSWORD, _TLS_MODE, _APPLICATION_NAME, _CONNECT_TIMEOUT, _SERVICE, _SERVICE_FILE and _PASSFILE; one set but empty gives nothing | `[CLIENT Where settings come from]` | done |
+| C-OPT-19 | TURBOREL_HOST, _PORT, _USER, _PASSWORD, _TLS_MODE, _TLS_ROOTS, _APPLICATION_NAME, _CONNECT_TIMEOUT, _SERVICE, _SERVICE_FILE and _PASSFILE; one set but empty gives nothing | `[CLIENT Where settings come from]` | done |
 | C-OPT-20 | The environment read through a function the program gives | `[CLIENT Where settings come from]` | done |
 | C-OPT-21 | A setting that cannot be read, a service file unread or without the section, or no user, refused (SQLSTATE 08001) | `[CLIENT Where settings come from]` | done |
 | C-OPT-22 | `tls_least_version`: `1.2` or `1.3`; `1.3` | `[CLIENT Where settings come from]` | done |
@@ -854,6 +854,7 @@ From `doc/client/04-library-connections.md`, Connection Settings, Pipelines and 
 | C-OPT-24 | `database`: the database of those the server serves, an identifier *(extension)*; none, the server's default | `[CLIENT Where settings come from]` | done |
 | C-OPT-25 | `role`: the role the session sets as it signs in, as SET ROLE of it would *(extension)*; none, the user's default role | `[CLIENT Where settings come from]` | done |
 | C-OPT-26 | TURBOREL_DATABASE and TURBOREL_ROLE | `[CLIENT Where settings come from]` | done |
+| C-OPT-27 | A connection refused by the default `verify-full` (no authority trusted, a certificate not of the server's name, or a server offering no TLS) says why and what to do: trust the authority by `tls_roots`, or name a weaker mode knowingly | `[CLIENT TLS by mode]` | done |
 
 ### The connection URI
 

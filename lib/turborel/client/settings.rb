@@ -55,7 +55,7 @@ module Turborel
         "load_balance" => %w[disable random], "tls_system_roots" => %w[true false], "tls_least_version" => %w[1.2 1.3]
       }.freeze
       # The default of each.
-      DEFAULTS = { "tls_mode" => "prefer", "channel_binding" => "prefer", "target" => "any",
+      DEFAULTS = { "tls_mode" => "verify-full", "target" => "any",
                    "load_balance" => "disable", "tls_system_roots" => "false", "tls_least_version" => "1.3" }.freeze
 
       # @return [Array<Host>] the servers, tried in turn
@@ -67,8 +67,9 @@ module Turborel
       # @return [Symbol] how TLS is used: +:disable+, +:prefer+,
       #   +:require+, +:verify_ca+ or +:verify_full+
       attr_reader :tls_mode
-      # @return [Symbol] whether SCRAM binds its channel: +:disable+,
-      #   +:prefer+ or +:require+
+      # @return [Symbol, nil] whether SCRAM binds its channel, as named:
+      #   +:disable+, +:prefer+ or +:require+; +nil+ for binding_for's
+      #   default
       attr_reader :channel_binding
       # @return [String, nil] the program's name, as it tells the server
       attr_reader :application_name
@@ -177,6 +178,23 @@ module Turborel
       # @return [void]
       def identity=(identity)
         @tls = tls.with(identity:)
+      end
+
+      # The channel binding of a connection whose mechanism binds one if
+      # +binds+, over TLS if +over_tls+: the one the settings name; else
+      # +:require+ where a mechanism that binds runs over TLS whose
+      # certificate the mode verifies, as nothing in the middle can then
+      # hold the server's certificate, and +:prefer+ elsewhere, as a weaker
+      # mode was chosen knowingly [CLIENT Where settings come from].
+      #
+      # @param binds [Boolean]
+      # @param over_tls [Boolean]
+      # @return [Symbol]
+      def binding_for(binds, over_tls)
+        named = channel_binding
+        return named if named
+
+        binds && over_tls && %i[verify_ca verify_full].include?(tls_mode) ? :require : :prefer
       end
 
       # The password to prove at +host+: the settings', else the password
@@ -304,7 +322,7 @@ module Turborel
       # Reads the settings that are one of a few words.
       def words(options)
         @tls_mode = word(options, "tls_mode")
-        @channel_binding = word(options, "channel_binding")
+        @channel_binding = options["channel_binding"] && word(options, "channel_binding")
         @target = word(options, "target")
         @load_balance = word(options, "load_balance")
       end

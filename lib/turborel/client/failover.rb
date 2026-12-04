@@ -198,7 +198,7 @@ module Turborel
       # What proves the user at +host+ over +target+: a password by SCRAM;
       # with none, the certificate named or held in memory, else trust.
       def proof(host, target)
-        mechanism = proving(password_for(host))
+        mechanism = proving(password_for(host), target.kind == :tls)
         if channel_binding == :require && !(mechanism.is_a?(Scram) && target.kind == :tls)
           raise Error.of(Error::CONNECTION_FAILURE_SQLCODE, Error::INVALID_AUTHORIZATION_SQLSTATE,
                          "channel binding is required: SCRAM over TLS alone binds one")
@@ -206,10 +206,11 @@ module Turborel
         mechanism
       end
 
-      # The mechanism of +password+ by SCRAM; with none, of the certificate
-      # named or held in memory, else trust.
-      def proving(password)
-        return Scram.new(password, binding: channel_binding, cache: key_cache) if password
+      # The mechanism of +password+ by SCRAM, bound as binding_for says of
+      # TLS if +over_tls+; with none, of the certificate named or held in
+      # memory, else trust.
+      def proving(password, over_tls)
+        return Scram.new(password, binding: binding_for(true, over_tls), cache: key_cache) if password
 
         tls.certificate || tls.identity ? Certificate.new : Trust.new
       end

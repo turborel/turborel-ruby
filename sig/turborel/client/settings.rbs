@@ -40,7 +40,7 @@ module Turborel
       @user: String
       @password: String?
       @tls_mode: Symbol
-      @channel_binding: Symbol
+      @channel_binding: Symbol?
       @application_name: String?
       @connect_timeout: Integer?
       @passfile: String?
@@ -53,7 +53,8 @@ module Turborel
       attr_reader user: String
       attr_reader password: String?
       attr_reader tls_mode: Symbol
-      attr_reader channel_binding: Symbol
+      attr_reader channel_binding: Symbol?
+      def binding_for: (bool binds, bool over_tls) -> Symbol
       attr_reader application_name: String?
       attr_reader connect_timeout: Integer?
       attr_reader passfile: String?
@@ -98,7 +99,7 @@ module Turborel
       def opened: (Target target, Timeouts timeouts) -> [Stream, TlsChannel?, Target]
       def logged_in: (Host host, Target target, [Stream, TlsChannel?] opened, Timeouts timeouts) -> Connection
       def proof: (Host host, Target target) -> Mechanism
-      def proving: (String? password) -> Mechanism
+      def proving: (String? password, bool over_tls) -> Mechanism
       def offer: () -> Offer
       def of_role: (Connection connection) -> void
     end

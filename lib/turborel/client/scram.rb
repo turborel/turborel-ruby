@@ -110,7 +110,9 @@ module Turborel
       # client-final, answering server-first.
       def prove(exchange, challenge)
         if @binding == :require && !exchange.bound?
-          raise Protocol::Scram.refused("channel binding is required, and this connection is not bound")
+          raise Protocol::Scram.refused("channel binding is required, and this connection is not bound: TLS alone " \
+                                        "binds one, TLS 1.2 only by a certificate that defines a binding, and " \
+                                        "channel_binding prefer takes it unbound, chosen knowingly")
         end
 
         first = exchange.read(challenge)

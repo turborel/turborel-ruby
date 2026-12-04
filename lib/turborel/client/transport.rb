@@ -136,7 +136,7 @@ module Turborel
         raise
       rescue *Stream::FAILURES => e
         ssl.close
-        raise Error.connection_failure("the TLS handshake failed: #{e.message}")
+        raise Error.connection_failure("the TLS handshake failed: #{e.message}#{TLS.advice(e)}")
       end
     end
   end

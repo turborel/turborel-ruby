@@ -134,8 +134,8 @@ no server was kept
 
 ## TLS by mode
 
-`tls_mode` says how a connection over TCP uses TLS; a Unix socket or a
-named pipe uses none.
+`tls_mode` says how a connection over TCP uses TLS, `verify-full`
+unless told; a Unix socket or a named pipe uses none.
 
 | Mode | TLS | The server's certificate |
 |---|---|---|
@@ -146,12 +146,18 @@ named pipe uses none.
 | `verify-full` | Always | Signed by an authority trusted, and of the server's name |
 
 `verify-ca` and `verify-full` need the authorities trusted: `tls_roots`,
-`tls_system_roots`, or both. The name checked is `server_name`, else the
+or TURBOREL_TLS_ROOTS, `tls_system_roots`, or both. A connection the
+default refuses says why and what to do: trust the authority that signed
+the server's certificate by `tls_roots`, or name a weaker mode
+knowingly, `require` to encrypt without verifying, or `disable` for
+plain TCP. `turboreld --dir DB tls init` makes a server a certificate
+the default verifies. The name checked is `server_name`, else the
 host's. Under `prefer`, a server whose TLS handshake fails is connected
 to again over plain TCP; one that cannot be reached is not tried twice.
 
 `channel_binding` says whether SCRAM binds its exchange to the TLS
-connection carrying it: `prefer` binds where the connection has a
-binding, `disable` binds nothing, and `require` refuses, before any
+connection carrying it, `require` for SCRAM over TLS that `verify-ca` or
+`verify-full` verifies and `prefer` elsewhere, unless told: `prefer`
+binds where the connection has a binding, `disable` binds nothing, and `require` refuses, before any
 proof, settings whose mechanism binds nothing or a connection not over
 TLS, SQLSTATE 28000.

@@ -13,6 +13,10 @@ module Turborel
       EXPORTER_BYTES: Integer
       TLS13: String
 
+      TRUST_ADVICE: String
+      CERTIFICATE_ADVICE: String
+      NO_TLS_ADVICE: String
+      NO_TLS: Regexp
       GROUPS: Array[String]
       KNOWN_GROUPS: Array[String]
       LEAST_VERSIONS: Hash[Symbol, Integer]
@@ -24,7 +28,8 @@ module Turborel
       def self.offering: (OpenSSL::SSL::SSLContext context, Symbol least, Array[String] groups) -> void
       def self.context: (?roots: String?, ?platform: bool, ?certificate: String?, ?key: String?, **untyped offer) -> OpenSSL::SSL::SSLContext
       def self.presenting: (OpenSSL::SSL::SSLContext context, Identity? identity, String? certificate, String? key) -> void
-      def self.store: (String? roots, bool platform) -> OpenSSL::X509::Store
+      def self.store: (String? roots, bool platform, ?String verifying) -> OpenSSL::X509::Store
+      def self.advice: (Exception error) -> String
       def self.authorities: (String path) -> Array[OpenSSL::X509::Certificate]
       def self.platform_authorities: (OpenSSL::X509::Store store) -> void
       def self.present: (OpenSSL::SSL::SSLContext context, String certificate, String? key) -> void

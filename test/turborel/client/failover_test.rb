@@ -171,7 +171,7 @@ module Turborel
           socket&.close
           listener.close
         end
-        connection = settings("turborel://ann@127.0.0.1:#{listener.addr[1]}/").connect
+        connection = settings("turborel://ann@127.0.0.1:#{listener.addr[1]}/?tls_mode=prefer").connect
 
         assert_equal :tcp, connection.target.kind
         connection.terminate

@@ -75,9 +75,9 @@ module Turborel
           explicit = Options.new.set("tls_mode", "verify-ca")
           settings = resolve(explicit, env)
 
-          assert_equal [[Host.tcp("prod-db", 7500)], :verify_ca, "env-user", nil, :prefer],
+          assert_equal [[Host.tcp("prod-db", 7500)], :verify_ca, "env-user", nil, :require],
                        [settings.hosts, settings.tls_mode, settings.user, settings.application_name,
-                        settings.channel_binding]
+                        settings.binding_for(true, true)]
           assert_equal [Host.tcp("test-db", 7600)], resolve(explicit.set("service", "test"), env).hosts
         end
       end
@@ -180,15 +180,24 @@ module Turborel
       end
 
       # Verifies: [CLIENT Where settings come from] the defaults: host
-      # localhost, port 7422, tls_mode and channel_binding prefer, a connect
-      # timeout of 30 seconds, 0 for none, target any, load_balance disable,
-      # the service and password files in the home directory.
+      # localhost, port 7422, tls_mode verify-full; channel_binding require
+      # for SCRAM over TLS that verify-ca or verify-full verifies, else
+      # prefer, or as named; a connect timeout of 30 seconds, 0 for none,
+      # target any, load_balance disable, the service and password files in
+      # the home directory; TURBOREL_TLS_ROOTS the authorities trusted.
       def test_defaults
         settings = resolve(Options.new.set("user", "u"))
 
-        assert_equal [[Host.tcp("localhost", 7422)], :prefer, :prefer, 30, :any, :disable, nil],
+        assert_equal [[Host.tcp("localhost", 7422)], :verify_full, nil, 30, :any, :disable, nil],
                      [settings.hosts, settings.tls_mode, settings.channel_binding, settings.connect_timeout,
                       settings.target, settings.load_balance, settings.password]
+        weaker = resolve(Options.new("user" => "u", "tls_mode" => "require"))
+        named = resolve(Options.new("user" => "u", "channel_binding" => "disable"))
+
+        assert_equal %i[require prefer prefer prefer disable],
+                     [settings.binding_for(true, true), settings.binding_for(false, true),
+                      settings.binding_for(true, false), weaker.binding_for(true, true), named.binding_for(true, true)]
+        assert_equal "/ca.pem", resolve(Options.new.set("user", "u"), "TURBOREL_TLS_ROOTS" => "/ca.pem").tls.roots
         assert_equal File.join(Dir.home, ".turborel_pass"), settings.passfile
         assert_nil resolve(Options.new.set("user", "u").set("connect_timeout", "0")).connect_timeout
         assert_kind_of KeyCache, settings.key_cache

@@ -17,7 +17,7 @@ production:
   port: 7422
   username: ann
   password: <%= ENV["TURBOREL_PASSWORD"] %>
-  tls_mode: verify-full
+  tls_roots: /etc/turborel/ca.pem
   statement_limit: 1000
 ```
 

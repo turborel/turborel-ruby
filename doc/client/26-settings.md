@@ -17,6 +17,7 @@ Turborel::Client::Settings.service(file, name)                    # => Options
 settings.connect                                                  # => Connection
 settings.password_for(host)                                       # => String, or nil
 settings.hosts  settings.user  settings.password  settings.tls_mode  settings.channel_binding
+settings.binding_for(binds, over_tls)
 settings.application_name  settings.connect_timeout  settings.passfile  settings.target
 settings.load_balance  settings.tls  settings.key_cache  settings.database  settings.role
 settings.identity = identity
@@ -35,8 +36,10 @@ file they or the environment name, over the environment's variables,
 read from ENV or by the block, over the defaults; `from_uri` reads the
 program's from a `turborel://` URI. Settings are read into Ruby values:
 `tls_mode` as `:disable`, `:prefer`, `:require`, `:verify_ca` or
-`:verify_full`; `channel_binding` as `:disable`, `:prefer` or
-`:require`; `target` as `:any`, `:read_write` or `:read_only`;
+`:verify_full`, `:verify_full` unless told; `channel_binding` as named,
+`:disable`, `:prefer` or `:require`, else `nil`, and `binding_for`
+then gives `:require` for SCRAM over TLS that `verify-ca` or
+`verify-full` verifies, `:prefer` elsewhere; `target` as `:any`, `:read_write` or `:read_only`;
 `load_balance` as `:disable` or `:random`; `connect_timeout` in whole
 seconds, `nil` for no limit; `hosts` as `Host`s, each of its port, or of
 the port of its place in `port`, or of the one port given, or 7422;
@@ -76,7 +79,7 @@ p settings
 
 ```text
 [["::1", 7001], "/run/turborel.sock"]
-#<Turborel::Client::Settings hosts=[#<data Turborel::Client::Host name="::1", port=7001, path=nil>, #<data Turborel::Client::Host name=nil, port=nil, path="/run/turborel.sock">] user="ann" tls_mode=prefer target=any>
+#<Turborel::Client::Settings hosts=[#<data Turborel::Client::Host name="::1", port=7001, path=nil>, #<data Turborel::Client::Host name=nil, port=nil, path="/run/turborel.sock">] user="ann" tls_mode=verify_full target=any>
 ```
 
 ## STANDARD

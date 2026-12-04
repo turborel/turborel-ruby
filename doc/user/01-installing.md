@@ -64,6 +64,11 @@ conn.close
 1: hello, Turborel
 ```
 
+A connection verifies the server's certificate unless told, `tls_mode`
+`verify-full`, against the authority `tls_roots` or TURBOREL_TLS_ROOTS
+names. `tls_mode=disable` above names plain TCP knowingly, for a server
+on this machine.
+
 [Connecting](02-connecting.md) tells every way to connect, and the
 low-level client, `Turborel::Client`, beneath the plain API, which has
 every feature of Turborel's own client library.
@@ -79,7 +84,7 @@ development:
   host: db.example
   username: ann
   password: <%= ENV["TURBOREL_PASSWORD"] %>
-  tls_mode: verify-full
+  tls_roots: /etc/turborel/ca.pem
 ```
 
 or a URL, `url: turborel://ann@db.example/`. Requiring the gem registers

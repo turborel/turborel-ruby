@@ -17,7 +17,7 @@ module Turborel
       # The environment's variables, each the setting it gives.
       ENVIRONMENT = {
         "TURBOREL_HOST" => "host", "TURBOREL_PORT" => "port", "TURBOREL_USER" => "user",
-        "TURBOREL_PASSWORD" => "password", "TURBOREL_TLS_MODE" => "tls_mode",
+        "TURBOREL_PASSWORD" => "password", "TURBOREL_TLS_MODE" => "tls_mode", "TURBOREL_TLS_ROOTS" => "tls_roots",
         "TURBOREL_APPLICATION_NAME" => "application_name", "TURBOREL_CONNECT_TIMEOUT" => "connect_timeout",
         "TURBOREL_SERVICE" => "service", "TURBOREL_SERVICE_FILE" => "service_file", "TURBOREL_PASSFILE" => "passfile",
         "TURBOREL_DATABASE" => "database", "TURBOREL_ROLE" => "role"

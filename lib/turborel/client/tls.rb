@@ -24,6 +24,21 @@ module Turborel
       EXPORTER_BYTES = 32
       # The protocol version that exports tls-exporter's keying material.
       TLS13 = "TLSv1.3"
+      # What a client refused by a mode that verifies may do, named as the
+      # settings name it, as a first connection of the default verify-full
+      # meets it.
+      TRUST_ADVICE = "name the PEM file of the authority that signed it by tls_roots, or trust the platform's by " \
+                     "tls_system_roots, or choose a weaker tls_mode knowingly, as require, which encrypts " \
+                     "without verifying"
+      # The advice of a handshake whose certificate did not verify.
+      CERTIFICATE_ADVICE = "; the server's certificate does not verify: trust the authority that signed it by " \
+                           "tls_roots, or choose a weaker tls_mode knowingly, as require, which encrypts " \
+                           "without verifying"
+      # The advice of a server that answered the handshake with no TLS.
+      NO_TLS_ADVICE = "; the server offers no TLS here: offer it by the server's SERVER.TLS, or connect over plain " \
+                      "TCP knowingly, by tls_mode disable or prefer"
+      # What OpenSSL says of a server that answered with no TLS.
+      NO_TLS = /wrong version number|unexpected eof|packet length too long|record layer failure/i
       # The key exchange groups offered unless told, in order: the hybrid
       # of X25519 and ML-KEM-768 first, then the curves alone.
       GROUPS = %w[X25519MLKEM768 X25519 SECP256R1 SECP384R1].freeze
@@ -110,7 +125,7 @@ module Turborel
         offering(context, offer.fetch(:least, :tls13), offer.fetch(:groups, GROUPS))
         context.verify_mode = OpenSSL::SSL::VERIFY_PEER
         context.verify_hostname = true
-        context.cert_store = store(roots, platform)
+        context.cert_store = store(roots, platform, offer.fetch(:verifying, "TLS"))
         presenting(context, offer[:identity], certificate, key)
         context
       rescue OpenSSL::OpenSSLError, SystemCallError, IOError => e
@@ -120,9 +135,10 @@ module Turborel
       # The authorities trusted: one at least.
       #
       # @return [OpenSSL::X509::Store]
-      def self.store(roots, platform)
+      def self.store(roots, platform, verifying = "TLS")
         unless roots || platform
-          raise Error.connection_failure("no certificate authority is trusted: name a file of them, or the platform's")
+          raise Error.connection_failure("no certificate authority is trusted, and #{verifying} verifies the " \
+                                         "server's certificate: #{TRUST_ADVICE}, or disable, which is plain TCP")
         end
 
         store = OpenSSL::X509::Store.new
@@ -204,7 +220,8 @@ module Turborel
         return unverified(files) unless %i[verify_ca verify_full].include?(mode)
 
         context(roots: files.roots, platform: files.system_roots, certificate: files.certificate, key: files.key,
-                least: files.least_version, groups: files.key_exchange, identity: files.identity)
+                least: files.least_version, groups: files.key_exchange, identity: files.identity,
+                verifying: "tls_mode #{mode.to_s.tr("_", "-")}")
           .tap { |made| made.verify_hostname = mode == :verify_full }
       end
 
@@ -231,6 +248,22 @@ module Turborel
         context
       rescue OpenSSL::OpenSSLError, SystemCallError, IOError => e
         raise Error.connection_failure("cannot make TLS: #{e.message}")
+      end
+
+      # What a client whose handshake failed by +error+ may do [CLIENT TLS by
+      # mode]: of a certificate that did not verify, trust its authority or
+      # choose a weaker mode knowingly; of a server that answered with no
+      # TLS, or closed unanswered, plain TCP by a mode chosen knowingly;
+      # of another failure, nothing.
+      #
+      # @param error [Exception]
+      # @return [String]
+      def self.advice(error)
+        text = error.message
+        return CERTIFICATE_ADVICE if text.include?("certificate verify failed")
+        return NO_TLS_ADVICE if [EOFError, Errno::ECONNRESET].any? { error.is_a?(_1) } || text.match?(NO_TLS)
+
+        ""
       end
 
       # What the handshake of +ssl+ gives a mechanism to bind to.
