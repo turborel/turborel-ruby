@@ -15,6 +15,10 @@ module Turborel
     # server or the next, as while its database is held REFUSED [PROTOCOL
     # A refusal not to be retried].
     NOT_RETRIED_SQLSTATE = "08T01"
+    # SQLSTATE of a login refused while the database is opened again in
+    # place, as a replica's node starts, is deposed or takes over: to be
+    # made again once it is open [CLIENT Several servers].
+    REOPENING_SQLSTATE = "08T02"
     # SQLCODE of a data exception, as turborel numbers its exceptions.
     DATA_EXCEPTION_SQLCODE = -301
     # SQLSTATE of a number out of the range of its type or field.

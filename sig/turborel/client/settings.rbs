@@ -79,6 +79,11 @@ module Turborel
       def self.port: (String key, String text) -> Integer
       def self.unsigned: (String text, Integer most) -> Integer?
       def self.seconds: (String? text) -> Integer?
+      def self.now: () -> Float
+      def self.pause: (Float before, Float round) -> Float
+      def self.reopening?: (Array[[String, Failure]] tried) -> bool
+      def again?: (Array[[String, Failure]] tried, Float spent, Float pause) -> bool
+      def round: () -> [Connection?, Array[[String, Failure]]]
       def self.none_kept: (Array[[String, Failure]] tried) -> Error
       def initialize: (Options options) -> void
       def password_for: (Host host) -> String?

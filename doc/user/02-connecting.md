@@ -121,7 +121,12 @@ connections made after. Neither `inspect` nor a failure shows the key.
 
 A server past its connections may refuse one before it reads Hello,
 and the driver gives that Error, 08004, even where Hello could not be
-written. SQLSTATE 08T01 refuses a connection not to be retried, as
+written. SQLSTATE 08T02 refuses a login while the database is opened
+again in place, as a replica's node starts, is deposed or takes over:
+connecting by settings makes its round of the hosts again after a wait,
+each twice the one before and at least as long as the round took, while
+it ends within `connect_timeout`, and with `connect_timeout=0`, no
+limit, makes none again. SQLSTATE 08T01 refuses a connection not to be retried, as
 while its database is held: the driver gives it as the server told it,
 never tries that server again on its own, and tries no next host; the
 ActiveRecord adapter makes it `ConnectionRefused`, which it neither

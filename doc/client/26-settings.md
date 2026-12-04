@@ -53,7 +53,11 @@ shows the password.
 `tls_mode` says, the user proved by SCRAM-SHA-256 of the password the
 settings or the password file give, else by the certificate named, else
 trusted, and keeps the first server of the role `target` asks, a
-refusal of 08T01 given at once, no host after it tried; its
+refusal of 08T01 given at once, no host after it tried; a round that
+kept none, a server refusing with 08T02 as its database is opened again,
+made again after a wait, each twice the one before and at least as long
+as the round took, while it ends within the connect timeout, none again
+without one; its
 connections share the settings' `key_cache`. `password_for` gives the
 password proved at a host. `Role.of` gives the role a connection's
 session sees: from its status SERVER_READ_ONLY, else from
@@ -63,6 +67,7 @@ INFORMATION_SCHEMA.REPLICAS, asked as its own transaction.
 
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
+| 08T02 | -919 | Every round of the hosts kept none, a server refusing as its database is opened again, the last round's refusal once the connect timeout would pass |
 | 08T01 | -919 | A server refusing the connection not to be retried, the hosts after it not tried |
 | 08001 | -919 | A setting that cannot be read, as a `tls_least_version` not 1.2 or 1.3 or a `tls_key_exchange` of no group, an unknown one or one twice; a URI that is not one, as of a path of two segments; a service file that cannot be read, has a malformed line, or no section of the name; no user named; a server not of the role asked; several servers, none kept, each named with why |
 | 28000 | -919 | A password over plain TCP, before it is sent; channel binding required by settings that cannot bind, before any proof; the last of several servers refusing the user |

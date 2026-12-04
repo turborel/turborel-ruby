@@ -155,6 +155,66 @@ module Turborel
         held.join
       end
 
+      # A server that refuses each of its first +refusals+ logins with
+      # 08T02, as its database is opened again, and takes the next; its
+      # port and the thread that gives the logins it took.
+      def reopening(refusals)
+        listener = TCPServer.new("127.0.0.1", 0)
+        thread = Thread.new do
+          Thread.current.report_on_exception = false
+          times = []
+          loop do
+            socket = listener.accept
+            times << Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            peer = FakeServer::Peer.new(socket)
+            peer.frame
+            if times.size <= refusals
+              peer.error(-919, "08T02", "the database is being opened again")
+              FakeServer.ended(socket)
+              next
+            end
+            peer.ready
+            peer.frame
+            FakeServer.ended(socket)
+            break times
+          end
+        ensure
+          listener.close
+        end
+        [listener.addr[1], thread]
+      end
+
+      # Verifies: [CLIENT Several servers] a round of the hosts that kept
+      # none, one refusing with 08T02, made again after a wait, each wait
+      # twice the one before and at least as long as the round took, while
+      # within the connect timeout; with connect_timeout=0 none made again;
+      # a refusal past the timeout given as the server's own.
+      # Verifies: [PROTOCOL Errors and notices] 08T02, a login refused while
+      # the database is opened again, passing once it is open.
+      def test_a_reopening_server_is_tried_again
+        port, thread = reopening(3)
+        connection = settings("turborel://ann@127.0.0.1:#{port}/?tls_mode=disable&connect_timeout=10").connect
+        connection.terminate
+
+        assert_equal 4, thread.value.size
+        once, refusing = reopening(5)
+
+        assert_fails([-919, "08T02"]) do
+          settings("turborel://ann@127.0.0.1:#{once}/?tls_mode=disable&connect_timeout=0").connect
+        end
+        always, still = reopening(1000)
+        began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+        assert_fails([-919, "08T02"]) do
+          settings("turborel://ann@127.0.0.1:#{always}/?tls_mode=disable&connect_timeout=1").connect
+        end
+        assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - began, :<, 1.5
+        [refusing, still].each(&:kill)
+
+        assert_equal [0.004, 0.006, 0.02],
+                     [Settings.pause(0.0, 0.004), Settings.pause(0.003, 0.001), Settings.pause(0.006, 0.02)]
+      end
+
       # Verifies: [CLIENT TLS by mode] prefer: TLS if the server takes it,
       # else plain TCP, connecting again after a failed handshake.
       def test_prefer_connects_again_over_plain_tcp

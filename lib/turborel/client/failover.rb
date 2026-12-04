@@ -79,21 +79,78 @@ module Turborel
       # role asked [CLIENT Connecting by settings].
       #
       # @return [Connection]
+      # A round of the hosts that kept none, one refusing as its database
+      # is opened again, SQLSTATE 08T02, is made again after a wait: each
+      # wait twice the one before and at least as long as the round took,
+      # while it ends within the connect timeout from the first round's
+      # start; with no connect timeout, never [CLIENT Several servers].
+      #
+      # @return [Connection]
       # @raise [Error] a refusal not to be retried, SQLSTATE 08T01, as the
       #   server told it, no host after it tried; the one server's failure,
-      #   if there was one; else
+      #   if there was one, the last round's; else
       #   SQLSTATE 08001 saying why each was not kept, 28000 where the last
       #   refused the user; 28000 before any connection of a channel
       #   binding required that cannot be
       def connect
+        began = Settings.now
+        wait = 0.0
+        loop do
+          started = Settings.now
+          kept, tried = round
+          return kept if kept
+
+          wait = Settings.pause(wait, Settings.now - started)
+          raise Settings.none_kept(tried) unless again?(tried, Settings.now - began, wait)
+
+          sleep(wait)
+        end
+      end
+
+      # @api private
+      # @return [Float] seconds of the monotonic clock
+      def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      # The wait before the next round, after one that took +round+ and the
+      # wait +before+: twice it, or the round's time if that is longer.
+      #
+      # @api private
+      # @return [Float]
+      def self.pause(before, round) = [before * 2, round].max
+
+      # Whether a login refused as its database is opened again, SQLSTATE
+      # 08T02, is among +tried+.
+      #
+      # @api private
+      # @return [Boolean]
+      def self.reopening?(tried) = tried.any? { |_, failure| failure.sqlstate == Error::REOPENING_SQLSTATE }
+
+      # Whether the round that +tried+ is made again after waiting +pause+,
+      # +spent+ seconds after the first began: one host refused for a
+      # reopen, and the wait ends within the connect timeout.
+      #
+      # @api private
+      # @return [Boolean]
+      def again?(tried, spent, pause)
+        limit = connect_timeout
+        !limit.nil? && spent + pause < limit && Settings.reopening?(tried)
+      end
+
+      # One round of the hosts, in the order the settings say: a connection
+      # kept, or none and each failure in turn. A local socket uses no TLS,
+      # so settings of local hosts alone need no authority trusted.
+      #
+      # @api private
+      # @return [Array(Connection, nil), Array(nil, Array)]
+      def round
         order = load_balance == :random ? hosts.shuffle(random: Random.new) : hosts
-        context = TLS.of_mode(tls_mode, tls)
+        context = hosts.all?(&:local?) ? nil : TLS.of_mode(tls_mode, tls)
         tried = [] #: Array[[String, Failure]]
         order.each do |host|
           kept = first_of(host, context, tried)
-          return kept if kept
+          return [kept, tried] if kept
         end
-        raise Settings.none_kept(tried)
+        [nil, tried]
       end
 
       # The failure of a connection none of +tried+ gave.

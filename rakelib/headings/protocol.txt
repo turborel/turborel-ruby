@@ -1,4 +1,4 @@
-# The headings of Turborel's doc/client/05-protocol.md at 3bcad7bf, one a line,
+# The headings of Turborel's doc/client/05-protocol.md at 41a79d2e, one a line,
 # as [PROTOCOL <heading>] cites them (RULES.md D6).
 The Native Protocol
 Frames

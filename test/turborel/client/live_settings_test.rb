@@ -103,13 +103,14 @@ module Turborel
       end
 
       # Verifies: [CLIENT Connecting by settings] a local socket by its path,
-      # percent-encoded, no TLS over it; application_name sent as the
+      # percent-encoded, no TLS over it, so no authority trusted needed
+      # under the default verify-full; application_name sent as the
       # connection attribute application.
       def test_local_socket_and_application_name
         path = server.socket.gsub("/", "%2F").gsub("\\", "%5C")
         query = "SELECT ATTRIBUTE_VALUE FROM INFORMATION_SCHEMA.CONNECTION_ATTRIBUTES " \
                 "WHERE ATTRIBUTE_NAME = 'application'"
-        uri = "turborel://ann@#{path}/?application_name=settings%20test&tls_mode=verify-full&tls_roots=#{server.ca}"
+        uri = "turborel://ann@#{path}/?application_name=settings%20test"
         by(uri) do |c|
           assert_equal :local, c.target.kind
           assert_equal [["settings test"]], c.query(query).rows

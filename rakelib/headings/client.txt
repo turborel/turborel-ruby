@@ -1,5 +1,5 @@
 # The headings of Turborel's doc/client/03-library.md and
-# 04-library-connections.md at 3bcad7bf, one a line, as [CLIENT <heading>]
+# 04-library-connections.md at 41a79d2e, one a line, as [CLIENT <heading>]
 # cites them (RULES.md D6).
 The Client Library
 Connecting
