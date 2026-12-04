@@ -43,10 +43,10 @@ Statements with bound values are prepared and executed, those
 ActiveRecord asks kept in the statement pool. A value is bound as
 Appendix A writes it: a time as a TIMESTAMP of its wall clock in
 ActiveRecord's default time zone, a date as a DATE, a time of day as a
-TIME, a decimal exactly. Bound to a `?` mark, a value is cast to the
-mark's type, as ISO/IEC 9075:1992 §17.9 GR5 says, so a string longer
-than its column is cut to the column's length, the statement warning
-01004; written as a literal, it fails as too long. A literal of a datetime is typed, `DATE
+TIME, a decimal exactly. Bound to a `?` mark, a string longer than
+the column an INSERT assigns it to is cut to the column's length, the
+statement warning 01004; compared with a column, it is never cut, so it
+matches no shorter value. Written as a literal, it fails as too long. A literal of a datetime is typed, `DATE
 '2024-01-02'`, and of a binary string written `X'00ff'`. Names are
 written in double quotes, so a table or column is named in the case
 ActiveRecord gives it; SQL a program writes itself quotes them too, as

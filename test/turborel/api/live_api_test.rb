@@ -120,10 +120,10 @@ module Turborel
       end
     end
 
-    # Verifies: [DESIGN] D2 a value bound to a ? mark longer than the mark's
-    # type cut to it, as a cast does, with warning 01004, string data, right
-    # truncation: of an INSERT, and of a query comparing a column with it,
-    # with ORDER BY or without.
+    # Verifies: [DESIGN] D2 a value bound to a ? mark longer than its column
+    # cut to it by an INSERT, with warning 01004, string data, right
+    # truncation; compared with the column, never cut, so matching no row,
+    # with no warning, with ORDER BY or without.
     def test_a_value_cut_warns
       plain do |c|
         c.exec("CREATE TABLE CUT (S VARCHAR(5))")
@@ -134,7 +134,7 @@ module Turborel
           c.prepare("cut", "SELECT S FROM CUT WHERE S = ?#{order}")
           rows = c.exec_prepared("cut", ["abcdefgh"]).values
 
-          assert_equal [[["abcde"]], "01004"], [rows, c.client.warning], order
+          assert_equal [[], nil], [rows, c.client.warning], order
         end
         c.exec("ROLLBACK")
       end
