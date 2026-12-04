@@ -20,6 +20,8 @@ module Turborel
       @copying: Copying?
 
       KEPT_NOTICES: Integer
+      DRAIN_SECONDS: Integer
+      DRAIN_BYTES: Integer
       WHILE_COPYING: Array[Integer]
       WARNING_CLASS: String
 

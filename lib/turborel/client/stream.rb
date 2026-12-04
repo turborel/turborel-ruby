@@ -110,6 +110,23 @@ module Turborel
         true
       end
 
+      # Reads and throws away what the server sends until it closes, at
+      # most +seconds+ and +limit+ bytes, then closes: as a client ends a
+      # connection the server ended after its last reply [PROTOCOL The end
+      # of a connection]. A stream that cannot be bounded is closed at once,
+      # as a named pipe's server closes at once.
+      #
+      # @param seconds [Numeric]
+      # @param limit [Integer]
+      # @return [void]
+      def drain(seconds, limit)
+        thrown(seconds, limit) if @bounded
+      rescue *FAILURES
+        nil
+      ensure
+        close
+      end
+
       # Closes it, whatever the system says.
       #
       # @return [void]
@@ -147,6 +164,26 @@ module Turborel
         end
       rescue EOFError
         nil
+      end
+
+      # Reads and throws away, within +seconds+, up to +limit+ bytes, the
+      # bytes buffered counted, to the end of the stream.
+      def thrown(seconds, limit)
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+        read = @buffer.bytesize
+        @buffer = +"".b
+        while read < limit
+          chunk = @io.read_nonblock(CHUNK, exception: false)
+          return unless chunk
+
+          chunk.is_a?(String) ? read += chunk.bytesize : (return unless waited?(deadline))
+        end
+      end
+
+      # Whether the stream became readable before +deadline+.
+      def waited?(deadline)
+        left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        left.positive? && !@io.to_io.wait_readable(left).nil?
       end
 
       # The first bytes the server sends within +seconds+: +:later+ if none

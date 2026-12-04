@@ -5,7 +5,7 @@ require "test_helper"
 module Turborel
   module Protocol
     # Turborel's sample frames, test/fixtures/protocol-frames.tsv, a copy of
-    # its doc/client/05-protocol-frames.tsv at 3a07189e, byte for byte
+    # its doc/client/05-protocol-frames.tsv at 3bcad7bf, byte for byte
     # (RULES.md D17).
     class SampleFramesTest < Minitest::Test
       include TestSupport

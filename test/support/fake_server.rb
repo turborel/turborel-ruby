@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "io/wait"
 require "socket"
 
 module Turborel
@@ -10,6 +11,8 @@ module Turborel
   class FakeServer
     # The bytes of a frame's header.
     HEADER = 5
+    # The most it reads of what a client sends after its last reply.
+    DRAINED = 64 * 1024
 
     # @return [Integer] the port it listens on
     attr_reader :port
@@ -25,9 +28,32 @@ module Turborel
         socket = @listener.accept
         yield(Peer.new(socket))
       ensure
-        socket&.close
+        FakeServer.ended(socket) if socket
         @listener.close
       end
+    end
+
+    # Closes +socket+ as turboreld closes every connection [PROTOCOL The
+    # end of a connection]: its last reply written, its side shut down,
+    # what the client still sends read and thrown away until the client
+    # closes, 64 KiB are read or a second passes, then closed.
+    def self.ended(socket)
+      socket.close_write
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1
+      read = 0
+      while read < DRAINED
+        left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        break unless left.positive? && socket.wait_readable(left)
+
+        chunk = socket.read_nonblock(DRAINED - read, exception: false)
+        break if chunk.nil?
+
+        read += chunk.bytesize if chunk.is_a?(String)
+      end
+    rescue IOError, SystemCallError
+      nil
+    ensure
+      socket.close
     end
 
     # @return [Client::Target] where it is

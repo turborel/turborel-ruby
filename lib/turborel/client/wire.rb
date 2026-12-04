@@ -13,6 +13,11 @@ module Turborel
       # The most notices kept for a connection with no handler: the oldest
       # dropped past them, turborel-client's KEPT_NOTICES.
       KEPT_NOTICES = 64
+      # How long, and how much, a client reads past a server's last reply
+      # for the end of the stream, as the server reads past the client's.
+      DRAIN_SECONDS = 1
+      # (see DRAIN_SECONDS)
+      DRAIN_BYTES = 64 * 1024
       # The SQLSTATE class of a completion condition, a warning.
       WARNING_CLASS = "01"
       # The requests sent while a copy is under way.
@@ -244,10 +249,15 @@ module Turborel
 
       # +failure+ as an error, the connection lost if it ends it: of class
       # 08 but 08003, or of class 28 as the connection is made [PROTOCOL
-      # Error 'E'].
+      # Error 'E']; then, as the server closes after that last reply, what
+      # it still sends read to the end of the stream, and the stream closed
+      # [PROTOCOL The end of a connection].
       def failed(failure)
         error = Error.new(failure)
-        @lost = error if Wire.ends_connection?(failure)
+        return error unless Wire.ends_connection?(failure)
+
+        @lost = error
+        @stream.drain(DRAIN_SECONDS, DRAIN_BYTES)
         error
       end
 

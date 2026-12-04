@@ -57,7 +57,11 @@ ends the session with no rollback, its transaction as
 SESSION.COMMIT_AT_END says, ON by default, so committed, and reads past
 a Notice or a Status to the Error a failing commit sends. An Error the
 server sends before it reads Hello is given though Hello could not be
-written. [Connecting](../user/02-connecting.md) tells the mechanisms,
+written. The server closes every connection after its last reply, so
+the driver reads that reply, an Error that fails the connection among
+them, then the end of the stream, at most a second and 64 KiB, before it
+closes; the server's Error is given as it sent it, though requests were
+pipelined behind it, and each request after fails by it. [Connecting](../user/02-connecting.md) tells the mechanisms,
 TLS and its versions, groups and identities held in memory, the
 database and role a connection names, the refusals, timeouts and what a
 connection is told.
@@ -76,7 +80,7 @@ gives its hits and misses. A cache may be shared by threads.
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
 | 28000 | -919 | A password or SCRAM over plain TCP, before anything is sent; credentials the server refuses; a SCRAM server whose final signature is wrong, or an exchange that `binding: :require` cannot bind |
-| 08004 | -919 | The server refuses the connection, as one past its SERVER.MAX_CONNECTIONS, before or after Hello, or one naming a database it does not serve |
+| 08004 | -919 | The server refuses the connection, as one past its SERVER.MAX_CONNECTIONS, before or after Hello, one in the clear where it takes TCP over TLS alone, or one naming a database it does not serve |
 | 08T01 | -919 | The server refuses the connection not to be retried, as while its database is held, at login or in reply to the next request |
 | 0P000 | -104 | A role named at login, ChangeUser or Reset that is none or not granted, the connection closed |
 | 08006 | -919 | A server that cannot be reached, a failed TLS handshake, a wait past its timeout, a reply too long or malformed, a closed connection |

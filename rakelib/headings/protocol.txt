@@ -1,4 +1,4 @@
-# The headings of Turborel's doc/client/05-protocol.md at 3a07189e, one a line,
+# The headings of Turborel's doc/client/05-protocol.md at 3bcad7bf, one a line,
 # as [PROTOCOL <heading>] cites them (RULES.md D6).
 The Native Protocol
 Frames
@@ -14,6 +14,7 @@ A refusal before Hello
 A refusal not to be retried
 Mechanisms
 Capabilities
+The end of a connection
 Requests
 Hello 'H'
 Answer 'A'

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "openssl"
+require "socket"
 require "tmpdir"
 
 module Turborel
@@ -137,16 +138,38 @@ module Turborel
     # The command that runs turboreld with +args+: the binary itself, or a
     # container of the image named, as the user running the tests so the
     # files it writes in +dir+ are theirs, and named so it can be stopped.
-    def self.command(dir, *args)
+    def self.command(dir, *args, name: container)
       server = ENV.fetch(BINARY)
       return [server, *args] unless server.start_with?(DOCKER)
 
       ["docker", "run", "--rm", "-i", "--network", "host", "--user", "#{Process.uid}:#{Process.gid}",
-       "-v", "#{dir}:#{dir}", "--name", container, server.delete_prefix(DOCKER), *args]
+       "-v", "#{dir}:#{dir}", "--name", name, server.delete_prefix(DOCKER), *args]
     end
 
     # The name of the server's container, of this process.
     def self.container = "turborel-ruby-#{Process.pid}"
+
+    # Gives the block the port of a second server, of a database of its
+    # own and no user, its SERVER settings +settings+ over TLS's, on a
+    # port free as it starts; stopped after.
+    #
+    # @yieldparam port [Integer]
+    def self.another(settings)
+      dir = Dir.mktmpdir("turborel-ruby-another")
+      certificates = Certificates.write(dir)
+      port = TCPServer.open("127.0.0.1", 0) { |free| free.addr[1] }
+      sets = { "PORT" => port, "TLS_CERTIFICATE" => certificates[:server], "TLS_KEY" => certificates[:server_key] }
+             .merge(settings).flat_map { |name, value| ["--set", "SERVER.#{name}=#{value}"] }
+      log = File.join(dir, "out.txt")
+      name = "#{container}-another"
+      pid = Process.spawn(*command(dir, "--dir", File.join(dir, "db"), *sets, name:), out: log, err: log)
+      begin
+        wait_listening(pid, log)
+        yield port
+      ensure
+        stop(pid, dir, name:)
+      end
+    end
 
     # Waits until the server's output says it listens.
     def self.wait_listening(pid, log)
@@ -160,9 +183,9 @@ module Turborel
     end
 
     # Stops the server, waiting on its own process, and removes its files.
-    def self.stop(pid, dir)
+    def self.stop(pid, dir, name: container)
       if ENV.fetch(BINARY).start_with?(DOCKER)
-        system("docker", "kill", container, out: File::NULL, err: File::NULL)
+        system("docker", "kill", name, out: File::NULL, err: File::NULL)
       else
         Process.kill(Gem.win_platform? ? :KILL : :TERM, pid)
       end
