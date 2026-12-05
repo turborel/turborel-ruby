@@ -91,6 +91,34 @@ module Turborel
         assert_equal "this server takes TCP connections over TLS only", refused.message
         server.join
       end
+
+      # Verifies: [PROTOCOL Errors and notices] 08007, SQLCODE -922, a
+      # commit in doubt, given whole as the server sent it; the COMMIT never
+      # sent again, nor the transaction replayed, by the low-level client
+      # or the plain API's transaction, which sends no ROLLBACK after it.
+      def test_a_commit_in_doubt_is_never_sent_again
+        doubt = -> { writer.i32(-922).str("08007").str("the commit's outcome is not known") }
+        [->(c) { c.query("COMMIT") }, ->(c) { Turborel::Connection.new(c).transaction { |t| t.exec("VALUES 1") } }]
+          .each do |commit|
+            server = FakeServer.new do |peer|
+              peer.frame
+              peer.ready
+              frames = [peer.frame]
+              if frames.last.last.include?("VALUES")
+                peer.complete(0, "00000", active: true)
+                frames << peer.frame
+              end
+              peer.reply("E", doubt.call.flag(false).flag(false).flag(false))
+              [frames.map(&:last), peer.rest]
+            end
+            connection = connect(server)
+            error = assert_fails([-922, "08007"]) { commit.call(connection) }
+            sent, rest = server.join
+
+            assert_equal ["the commit's outcome is not known", true], [error.message, connection.lost?]
+            assert_equal [1, ""], [sent.count { _1.include?("COMMIT") }, rest]
+          end
+      end
     end
   end
 end

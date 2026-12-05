@@ -19,6 +19,10 @@ module Turborel
     # place, as a replica's node starts, is deposed or takes over: to be
     # made again once it is open [CLIENT Several servers].
     REOPENING_SQLSTATE = "08T02"
+    # SQLSTATE of a commit in doubt: its outcome unknown, so never retried
+    # nor replayed by the driver, and given whole to the program, which
+    # decides [PROTOCOL Errors and notices].
+    IN_DOUBT_SQLSTATE = "08007"
     # SQLCODE of a data exception, as turborel numbers its exceptions.
     DATA_EXCEPTION_SQLCODE = -301
     # SQLSTATE of a number out of the range of its type or field.

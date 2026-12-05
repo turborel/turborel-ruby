@@ -9,6 +9,11 @@ module ActiveRecord
       # ConnectionFailed, so ActiveRecord neither reconnects nor retries.
       class ConnectionRefused < StatementInvalid; end
 
+      # A commit in doubt, SQLSTATE 08007: its outcome unknown, so no
+      # ConnectionFailed, which ActiveRecord would take as transient; the
+      # program decides whether it committed.
+      class CommitInDoubt < StatementInvalid; end
+
       # ActiveRecord's error of each of the driver's failures it names
       # (RULES.md D2), by its SQLSTATE and, of an integrity constraint
       # violation, by the constraint its message names.
@@ -34,6 +39,7 @@ module ActiveRecord
         def self.kind(error)
           state = error.sqlstate
           return ConnectionRefused if state == ::Turborel::Error::NOT_RETRIED_SQLSTATE
+          return CommitInDoubt if state == ::Turborel::Error::IN_DOUBT_SQLSTATE
           return ConnectionFailed if state.start_with?("08")
           return STATES[state] unless state == "23000"
 

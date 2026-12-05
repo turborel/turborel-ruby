@@ -105,6 +105,7 @@ A failure is ActiveRecord's error, its `cause` the driver's
 | ActiveRecord's error | The driver's failure |
 |---|---|
 | `ConnectionNotEstablished` | A connection that could not be made; `DatabaseConnectionError` of a user refused, SQLSTATE 28000 |
+| `Turborel::CommitInDoubt` | 08007, a commit in doubt, its outcome unknown; never taken as transient, so never retried, the program deciding |
 | `Turborel::ConnectionRefused` | 08T01, a connection refused not to be retried, at connecting or after; ActiveRecord neither reconnects nor retries it |
 | `ConnectionFailed` | Class 08, the connection lost |
 | `RecordNotUnique` | 23000, a PRIMARY KEY or UNIQUE constraint violated |

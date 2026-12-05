@@ -118,7 +118,8 @@ module ActiveRecord
         # never a user refused; 28000 is DatabaseConnectionError; a session
         # lost, 08006, ConnectionFailed; 08T01, at connecting or after,
         # ConnectionRefused, which ActiveRecord neither reconnects nor
-        # retries.
+        # retries; 08007, a commit in doubt, CommitInDoubt, never taken as
+        # transient.
         def test_connect_refusals
           refusal = ->(state) { ::Turborel::Error.of(-919, state, "no") }
           again = TurborelAdapter.send(:connect_error, { username: "ann" }, refusal.call("08004"))
@@ -130,6 +131,7 @@ module ActiveRecord
 
           assert_equal [ConnectionRefused, ConnectionRefused], [held.class, Failures.kind(refusal.call("08T01"))]
           refute_kind_of ConnectionNotEstablished, held
+          assert_equal CommitInDoubt, Failures.kind(refusal.call("08007"))
         end
       end
     end
