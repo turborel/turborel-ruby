@@ -188,7 +188,8 @@ module Turborel
       # none, one refusing with 08T02, made again after a wait, each wait
       # twice the one before and at least as long as the round took, while
       # within the connect timeout; with connect_timeout=0 none made again;
-      # a refusal past the timeout given as the server's own.
+      # a refusal past the timeout given as the server's own; a round the
+      # clock measured as none still waiting 1 ms, then doubling.
       # Verifies: [PROTOCOL Errors and notices] 08T02, a login refused while
       # the database is opened again, passing once it is open.
       def test_a_reopening_server_is_tried_again
@@ -211,8 +212,9 @@ module Turborel
         assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - began, :<, 1.5
         [refusing, still].each(&:kill)
 
-        assert_equal [0.004, 0.006, 0.02],
-                     [Settings.pause(0.0, 0.004), Settings.pause(0.003, 0.001), Settings.pause(0.006, 0.02)]
+        assert_equal [0.004, 0.006, 0.02, 0.001, 0.002],
+                     [Settings.pause(0.0, 0.004), Settings.pause(0.003, 0.001), Settings.pause(0.006, 0.02),
+                      Settings.pause(0.0, 0.0), Settings.pause(Settings.pause(0.0, 0.0), 0.0)]
       end
 
       # Verifies: [CLIENT TLS by mode] prefer: TLS if the server takes it,

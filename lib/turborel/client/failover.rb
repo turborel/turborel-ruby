@@ -107,16 +107,21 @@ module Turborel
         end
       end
 
+      # The shortest wait between rounds, in seconds.
+      FLOOR = 0.001
+
       # @api private
-      # @return [Float] seconds of the monotonic clock
+      # @return [Float] seconds of the monotonic clock, high resolution
       def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       # The wait before the next round, after one that took +round+ and the
-      # wait +before+: twice it, or the round's time if that is longer.
+      # wait +before+: twice it, or the round's time if that is longer, and
+      # never less than FLOOR, so a round the clock measured as none does
+      # not make the rounds spin.
       #
       # @api private
       # @return [Float]
-      def self.pause(before, round) = [before * 2, round].max
+      def self.pause(before, round) = [before * 2, round, FLOOR].max
 
       # Whether a login refused as its database is opened again, SQLSTATE
       # 08T02, is among +tried+.
