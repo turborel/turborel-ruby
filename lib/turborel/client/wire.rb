@@ -18,6 +18,9 @@ module Turborel
       DRAIN_SECONDS = 1
       # (see DRAIN_SECONDS)
       DRAIN_BYTES = 64 * 1024
+      # SQLSTATE of a cluster node's certificate bound to other ranges, a
+      # statement's failure of class 28 that keeps the session.
+      CERTIFICATE_RANGES = "28T02"
       # The SQLSTATE class of a completion condition, a warning.
       WARNING_CLASS = "01"
       # The requests sent while a copy is under way.
@@ -25,19 +28,21 @@ module Turborel
                        Protocol::Requests::PING].freeze
 
       # Whether +failure+ ends the connection it came on: a connection
-      # exception, class 08, but 08003, which names another connection;
-      # credentials refused of a connection exception's SQLCODE, as the
-      # connection is made; or a server that serves nothing more, TBS01 of
-      # a store a newer opener took or TBR04 of a member removed from its
-      # group, the server taken as gone [PROTOCOL Errors and notices].
+      # exception, class 08, but 08003, which names another connection; a
+      # server that serves nothing more, TBS01 of a store a newer opener
+      # took or TBR04 of a member removed from its group, the server taken
+      # as gone; or class 28 of a connection exception's SQLCODE, as a user
+      # refused at login or dropped while signed in, but 28T02, a cluster
+      # node's certificate bound to other ranges, after which the server
+      # keeps the session [PROTOCOL Errors and notices].
       #
       # @param failure [Failure]
       # @return [Boolean]
       def self.ends_connection?(failure)
         state = failure.sqlstate
-        connecting = failure.sqlcode == Error::CONNECTION_FAILURE_SQLCODE
-        exception = state.start_with?("08") && state != "08003"
-        exception || (connecting && state.start_with?("28")) || Error::GONE_SQLSTATES.include?(state)
+        refused = failure.sqlcode == Error::CONNECTION_FAILURE_SQLCODE && state.start_with?("28") &&
+                  state != CERTIFICATE_RANGES
+        (state.start_with?("08") && state != "08003") || Error::GONE_SQLSTATES.include?(state) || refused
       end
 
       private

@@ -67,6 +67,7 @@ INFORMATION_SCHEMA.REPLICAS, asked as its own transaction.
 
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
+| 53100 | -917 | A server refusing the login while its database waits for room, passed for the next host and never made a round again for |
 | 08T02 | -919 | Every round of the hosts kept none, a server refusing as its database is opened again, the last round's refusal once the connect timeout would pass |
 | 08T01 | -919 | A server refusing the connection not to be retried, the hosts after it not tried |
 | 08001 | -919 | A setting that cannot be read, as a `tls_least_version` not 1.2 or 1.3 or a `tls_key_exchange` of no group, an unknown one or one twice; a URI that is not one, as of a path of two segments; a service file that cannot be read, has a malformed line, or no section of the name; no user named; a server not of the role asked; several servers, none kept, each named with why |

@@ -149,15 +149,15 @@ module Turborel
 
       # Verifies: [PROTOCOL Errors and notices] class 40, the transaction
       # ended, the connection kept; TB911, the transaction going on; TB918,
-      # TB910, TB912, TB914, TB915, TB916 and class 25, given whole, never
-      # of class 08, the connection kept and the transaction as the Error's
-      # active flag says; none run again on the driver's own, the next
-      # request the program's.
+      # TB910, TB912, TB914, TB915, TB916, class 25 and 53100 of a
+      # statement, given whole, never of class 08, the connection kept and
+      # the transaction as the Error's active flag says; none run again on
+      # the driver's own, the next request the program's.
       def test_errors_that_keep_the_connection
         cases = [["40000", -913, false], ["40001", -913, false], ["40002", -913, false], ["TB911", -911, true],
                  ["TB918", -918, true], ["TB910", -910, true], ["TB912", -912, false], ["TB914", -914, false],
                  ["TB915", -915, true], ["TB916", -916, true], ["25000", -917, true], ["25001", -917, true],
-                 ["25006", -917, true]]
+                 ["25006", -917, true], ["53100", -917, true]]
         cases.each do |state, code, active|
           server = FakeServer.new do |peer|
             peer.frame
@@ -174,6 +174,42 @@ module Turborel
 
           assert_equal "X".ord, server.join, state
         end
+      end
+
+      # Verifies: [PROTOCOL Errors and notices] 28T02, SQLCODE -919, of a
+      # statement on a compute node, decided by its SQLSTATE: given whole,
+      # never taken as a connection lost by its SQLCODE, the connection kept
+      # and nothing sent again; 28000 of SQLCODE -919 of a statement, a user
+      # dropped while signed in, loses the connection, as the server ends
+      # it.
+      def test_a_certificate_bound_to_other_ranges
+        server = FakeServer.new do |peer|
+          peer.frame
+          peer.ready
+          peer.frame
+          peer.reply("E", failure(-919, "28T02", false))
+          peer.frame.first
+        end
+        connection = connect(server)
+        error = assert_fails([-919, "28T02"]) { connection.query("SELECT N FROM T") }
+
+        assert_equal ["28T02 told", false], [error.message, connection.lost?]
+        connection.terminate
+
+        assert_equal "X".ord, server.join
+        dropped = FakeServer.new do |peer|
+          peer.frame
+          peer.ready
+          peer.frame
+          peer.reply("E", failure(-919, "28000", false))
+          peer.rest
+        end
+        connection = connect(dropped)
+        gone = assert_fails([-919, "28000"]) { connection.query("VALUES 1") }
+
+        assert_predicate connection, :lost?
+        assert_same gone, assert_raises(Error) { connection.query("VALUES 2") }
+        dropped.join
       end
     end
   end

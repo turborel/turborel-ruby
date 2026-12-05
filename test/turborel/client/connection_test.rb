@@ -208,8 +208,9 @@ module Turborel
         refusing.terminate
       end
 
-      # Verifies: [PROTOCOL Error 'E'] an Error of class 08 but 08003, or of
-      # class 28 as the connection is made, ends the connection.
+      # Verifies: [PROTOCOL Error 'E'] an Error of class 08 but 08003 ends
+      # the connection, and of class 28 with SQLCODE -919, but 28T02 of a
+      # statement, which keeps it.
       def test_errors_that_end_the_connection
         failure = lambda { |code, state|
           Failure.new(sqlcode: code, sqlstate: state, message: "", rule: nil, position: nil, active: false,
@@ -219,6 +220,7 @@ module Turborel
         assert Wire.ends_connection?(failure.call(-919, "08006"))
         refute Wire.ends_connection?(failure.call(-919, "08003"))
         assert Wire.ends_connection?(failure.call(-919, "28000"))
+        refute Wire.ends_connection?(failure.call(-919, "28T02"))
         refute Wire.ends_connection?(failure.call(-104, "28000"))
         refute Wire.ends_connection?(failure.call(-103, "42000"))
       end

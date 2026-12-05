@@ -79,9 +79,11 @@ gives its hits and misses. A cache may be shared by threads.
 
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
-| 28000 | -919 | A password or SCRAM over plain TCP, before anything is sent; credentials the server refuses; a SCRAM server whose final signature is wrong, or an exchange that `binding: :require` cannot bind |
+| 28000 | -919 | A password or SCRAM over plain TCP, before anything is sent; credentials the server refuses; a user dropped while signed in, the connection lost, as the server ends it (turborel#121); a SCRAM server whose final signature is wrong, or an exchange that `binding: :require` cannot bind |
 | 08004 | -919 | The server refuses the connection, as one past its SERVER.MAX_CONNECTIONS, before or after Hello, one in the clear where it takes TCP over TLS alone, or one naming a database it does not serve |
 | 08007 | -922 | A commit in doubt: its outcome unknown, given whole, never sent again nor its transaction replayed, the connection lost |
+| 53100 | -917 | A login refused while the database waits for room under its STORAGE.MAX_BYTES; connecting by settings passes it for the next host, making no round again for it |
+| 28T02 | -919 | A statement on a cluster node whose certificate binds it to other ranges, given whole, the connection kept and nothing sent again, as the server keeps the session (where turborel-client drops it, turborel#120) |
 | 08T02 | -919 | The server refuses a login while its database is opened again in place, as a replica's node starts, is deposed or takes over; it passes once the database is open |
 | 08T01 | -919 | The server refuses the connection not to be retried, as while its database is held, at login or in reply to the next request |
 | 0P000 | -104 | A role named at login, ChangeUser or Reset that is none or not granted, the connection closed |

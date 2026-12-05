@@ -236,6 +236,45 @@ module Turborel
         end
       end
 
+      # A server that refuses every login with 53100, as its database waits
+      # for room; its listener and the thread that counts the logins it
+      # refused.
+      def out_of_room
+        listener = TCPServer.new("127.0.0.1", 0)
+        logins = 0
+        thread = Thread.new do
+          Thread.current.report_on_exception = false
+          loop do
+            socket = listener.accept
+            logins += 1
+            FakeServer::Peer.new(socket).tap(&:frame).error(-917, "53100", "the database waits for room")
+            FakeServer.ended(socket)
+          end
+        end
+        [listener, -> { logins }, thread]
+      end
+
+      # Verifies: [CLIENT Several servers] a login refused with 53100, the
+      # database waiting for room under STORAGE.MAX_BYTES, passed for the
+      # next host, by its SQLSTATE at login alone; no round of the hosts
+      # made again for it, though the connect timeout would allow one.
+      def test_a_database_out_of_room_passed_for_the_next
+        listener, logins, thread = out_of_room
+        live = server(told: "NO")
+        uri = "turborel://ann@127.0.0.1:#{listener.addr[1]},127.0.0.1:#{live.port}/?tls_mode=disable&connect_timeout=5"
+        settings(uri).connect.terminate
+        live.join
+        refused = assert_fails([-919, "08001"]) do
+          settings("turborel://ann@127.0.0.1:#{listener.addr[1]},127.0.0.1:1/?tls_mode=disable&connect_timeout=5")
+            .connect
+        end
+
+        assert_equal 2, logins.call
+        assert_match(/waits for room/, refused.message)
+        thread.kill
+        listener.close
+      end
+
       # Verifies: [CLIENT TLS by mode] prefer: TLS if the server takes it,
       # else plain TCP, connecting again after a failed handshake.
       def test_prefer_connects_again_over_plain_tcp

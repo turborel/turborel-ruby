@@ -387,6 +387,22 @@ module Turborel
           assert_equal [[300]], c.query("SELECT COUNT(*) FROM CANCELLED").rows
         end
       end
+
+      # Verifies: [PROTOCOL Errors and notices] a user dropped while signed
+      # in: the session's next statement refused with 28000, SQLCODE -919,
+      # and the connection lost, as the server ends it.
+      def test_a_user_dropped_while_signed_in
+        connect do |ann|
+          ann.query("CREATE USER CAROL PASSWORD 'carol''s'")
+          ann.query("COMMIT")
+          carol = Client.connect_to(tcp, user: "carol", mechanism: Trust.new)
+          ann.query("DROP USER CAROL")
+          ann.query("COMMIT")
+          dropped = assert_raises(Error) { carol.query("VALUES 1") }
+
+          assert_equal [-919, "28000", true], [dropped.sqlcode, dropped.sqlstate, carol.lost?]
+        end
+      end
     end
   end
 end
