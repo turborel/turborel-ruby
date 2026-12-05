@@ -103,6 +103,37 @@ conn.terminate
 ["N"]
 ```
 
+A scrollable cursor *(extension)*, where the server grants `scroll`,
+moves backward and to any row too: `open_scrollable(statement, values,
+rows)` opens it, and `fetch_scrolled(statement, orientation, rows)`
+moves it, then gives the row moved to first. The orientation is
+`:next`, `:prior`, `:first`, `:last`, `[:absolute, j]` or
+`[:relative, j]`; a move off either end gives none and leaves the cursor
+open, until `close`. The plain API's `scroll` gives a cursor that does
+the same a row at a time, and reads the rows whole where the server
+does not grant `scroll`.
+
+```ruby
+conn = Turborel::Client.connect("127.0.0.1", 7422, user: "ann", mechanism: Turborel::Client::Trust.new)
+conn.query("CREATE TABLE LETTERS (C CHARACTER(1))")
+conn.query("INSERT INTO LETTERS VALUES ('a'), ('b'), ('c')")
+all = conn.prepare("SELECT C FROM LETTERS ORDER BY C")
+p conn.open_scrollable(all, [], 1).rows
+p conn.fetch_scrolled(all, :last).rows
+p conn.fetch_scrolled(all, [:relative, -2]).rows
+p conn.fetch_scrolled(all, :prior).rows
+conn.close(all)
+conn.query("ROLLBACK")
+conn.terminate
+```
+
+```text
+[["a"]]
+[["c"]]
+[["a"]]
+[]
+```
+
 A cursor opened again while it is open, fetched or closed while it is
 not, or a statement deallocated while a cursor of it is open, fails
 with SQLSTATE 24000. A cursor is read within its transaction, as

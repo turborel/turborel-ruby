@@ -128,6 +128,19 @@ module Turborel
 
         assert_equal bytes("x"), bytes(subclass.new("x"))
       end
+
+      # Verifies: [PROTOCOL Values] no value is written with tag 18 or 19,
+      # the large object types' tags: a large object's value is tag 20 or
+      # 21, and one of a kind none of those is refused before it is sent.
+      def test_no_value_of_a_stored_lob_tag
+        tags = (values + [nil, "a", "\xff".b, 1, 1.5, BigDecimal("1.5"), true]).map do |value|
+          Writer.new.tap { |w| ValueWriter.write(w, value) }.to_s.getbyte(0)
+        end
+
+        assert_empty tags & Values::STORED_LOBS
+        lob = Lob.new(kind: :stored, data: "x", locator: nil, octets: 1, characters: 1)
+        assert_fails(DATA_EXCEPTION) { ValueWriter.write(Writer.new, lob) }
+      end
     end
   end
 end

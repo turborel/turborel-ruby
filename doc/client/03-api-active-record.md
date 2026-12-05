@@ -37,7 +37,11 @@ connection settings of `Turborel::Client::Options`, by the same names,
 `turborel://` URI;
 `statement_limit` bounds the statements kept prepared, 1000 by default.
 Each connection is a `Turborel::Connection`, its autocommit on outside a
-transaction.
+transaction. ActiveRecord has no form of a scrollable cursor, its
+relations read forward, so a program scrolls through the connection
+beneath: `raw_connection.scroll(relation.to_sql)` gives the plain API's
+`ScrollCursor` ([Turborel::Connection](01-api-connection.md)), within
+the transaction a `transaction` block holds.
 
 Statements with bound values are prepared and executed, those
 ActiveRecord asks kept in the statement pool. A value is bound as
@@ -107,14 +111,14 @@ A failure is ActiveRecord's error, its `cause` the driver's
 | `ConnectionNotEstablished` | A connection that could not be made; `DatabaseConnectionError` of a user refused, SQLSTATE 28000 |
 | `Turborel::CommitInDoubt` | 08007, a commit in doubt, its outcome unknown; never taken as transient, so never retried, the program deciding |
 | `Turborel::ConnectionRefused` | 08T01, a connection refused not to be retried, at connecting or after; ActiveRecord neither reconnects nor retries it |
-| `ConnectionFailed` | Class 08, the connection lost |
+| `ConnectionFailed` | Class 08, the connection lost; TBS01 and TBR04, a server gone, so a connection made again, to the next host |
 | `RecordNotUnique` | 23000, a PRIMARY KEY or UNIQUE constraint violated |
 | `InvalidForeignKey` | 23000, a FOREIGN KEY violated |
 | `NotNullViolation` | 23000, a NOT NULL column given none |
 | `ValueTooLong` | 22001 |
 | `RangeError` | 22003 |
 | `SerializationFailure` | 40001 |
-| `TransactionRollbackError` | 40002, a commit that fails |
+| `TransactionRollbackError` | 40000 and 40002, a commit that fails |
 | `QueryCanceled` | TB920, a statement cancelled |
 | `StatementInvalid` | Any other |
 

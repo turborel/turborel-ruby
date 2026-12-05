@@ -25,16 +25,19 @@ module Turborel
                        Protocol::Requests::PING].freeze
 
       # Whether +failure+ ends the connection it came on: a connection
-      # exception, class 08, but 08003, which names another connection; or
+      # exception, class 08, but 08003, which names another connection;
       # credentials refused of a connection exception's SQLCODE, as the
-      # connection is made.
+      # connection is made; or a server that serves nothing more, TBS01 of
+      # a store a newer opener took or TBR04 of a member removed from its
+      # group, the server taken as gone [PROTOCOL Errors and notices].
       #
       # @param failure [Failure]
       # @return [Boolean]
       def self.ends_connection?(failure)
+        state = failure.sqlstate
         connecting = failure.sqlcode == Error::CONNECTION_FAILURE_SQLCODE
-        exception = failure.sqlstate.start_with?("08") && failure.sqlstate != "08003"
-        exception || (connecting && failure.sqlstate.start_with?("28"))
+        exception = state.start_with?("08") && state != "08003"
+        exception || (connecting && state.start_with?("28")) || Error::GONE_SQLSTATES.include?(state)
       end
 
       private
@@ -257,7 +260,8 @@ module Turborel
         return error unless Wire.ends_connection?(failure)
 
         @lost = error
-        @stream.drain(DRAIN_SECONDS, DRAIN_BYTES)
+        # A server gone serves on, so its end is not waited for.
+        Error::GONE_SQLSTATES.include?(failure.sqlstate) ? @stream.close : @stream.drain(DRAIN_SECONDS, DRAIN_BYTES)
         error
       end
 

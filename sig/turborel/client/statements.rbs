@@ -20,7 +20,7 @@ module Turborel
       private
 
       def execute_frame: (Statement statement, Array[value] values, Integer rows, bool ends,
-                          { ?attributes: Protocol::Tail::attributes, ?cursor: Integer } tail) -> void
+                          { ?attributes: Protocol::Tail::attributes, ?cursor: Integer, ?scroll: bool } tail) -> void
       def prepared: () -> Statement
       def batch: () -> Batch
       def streamed: (_Sink sink) -> Integer

@@ -51,8 +51,11 @@ module Turborel
       def self.query: (String sql, ends: bool, ?attributes: Tail::attributes, ?multi: bool) -> String
       def self.prepare: (Integer statement, String sql) -> String
       def self.execute: (Integer statement, Array[untyped] values, rows: Integer, ends: bool,
-                         ?tail: { ?attributes: Tail::attributes, ?cursor: Integer }) -> String
-      def self.fetch: (Integer statement, rows: Integer, ?cursor: Integer) -> String
+                         ?tail: { ?attributes: Tail::attributes, ?cursor: Integer, ?scroll: bool }) -> String
+      ORIENTATIONS: Hash[Symbol, Integer]
+
+      def self.fetch: (Integer statement, rows: Integer, ?cursor: Integer, ?orientation: (Symbol | [Symbol, Integer])?) -> String
+      def self.put_orientation: (Writer writer, Symbol | [Symbol, Integer] orientation) -> void
       def self.close: (Integer statement, ?cursor: Integer) -> String
       def self.deallocate: (Integer statement) -> String
       def self.lob_read: (Integer locator, Integer from, Integer count, characters: bool) -> String

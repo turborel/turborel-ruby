@@ -23,6 +23,11 @@ module Turborel
     # nor replayed by the driver, and given whole to the program, which
     # decides [PROTOCOL Errors and notices].
     IN_DOUBT_SQLSTATE = "08007"
+    # SQLSTATEs of a server that serves nothing more until it is stopped:
+    # TBS01, its store's directory taken by a newer opener, and TBR04, a
+    # member removed from its replica group. The server is taken as gone,
+    # the connection lost, and the next host tried.
+    GONE_SQLSTATES = %w[TBS01 TBR04].freeze
     # SQLCODE of a data exception, as turborel numbers its exceptions.
     DATA_EXCEPTION_SQLCODE = -301
     # SQLSTATE of a number out of the range of its type or field.

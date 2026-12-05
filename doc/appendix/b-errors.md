@@ -47,8 +47,10 @@ gives where turborel-client has none.
 | 28 | Invalid authorization: 28000, credentials refused | as the connection is made |
 | 0P | An invalid role specification: 0P000, a role named as a session begins, at login, ChangeUser or Reset, that is none or not granted | yes, there |
 | 42 | A syntax error or access rule violation: 42000, run directly or prepared, or a breakpoint in a routine the user holds no DEBUG on | no |
-| 40 | A transaction rollback: 40002, a commit that fails | no |
-| TB | Turborel's own: TB920, SQLCODE -920, a statement cancelled; TBR01, a replica that had not applied REPLICATION.READ_AFTER's position in time; TBD01, SQLCODE -910, a debugger's request its target's state does not allow | no |
+| 25 | An invalid transaction state: 25000, 25001 of SET ROLE in a transaction, 25006 of a change in a read-only transaction or database; the transaction as the Error says | no |
+| 40 | A transaction rollback: 40000, 40001 a serialization failure, 40002 a commit that fails; the transaction ended, never run again by the driver | no |
+| TB | Turborel's own: TB920, SQLCODE -920, a statement cancelled; TB911, a conflict with another transaction, the statement undone and the transaction going on; TB918, a limit spent; TB910, TB912, TB914, TB915 and TB916, given whole, never retried; TBR01, a replica that had not applied REPLICATION.READ_AFTER's position in time; TBD01, SQLCODE -910, a debugger's request its target's state does not allow | no |
+| TBS01, TBR04 | SQLCODE -917, a server that serves nothing more until it is stopped: TBS01 of a store a newer opener took, TBR04 of a member removed from its replica group; the server taken as gone, nothing sent to it again, connecting by settings passing it for the next host | yes |
 
 A failure that ends the connection leaves it lost: `lost?` is true, and
 every request after raises that failure again.

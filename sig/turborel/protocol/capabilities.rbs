@@ -26,6 +26,7 @@ module Turborel
       COLUMNS: String
       DATABASE: String
       ROLE: String
+      SCROLL: String
       ALL: Array[String]
 
       def self.known: (Array[String] names) -> Array[String]

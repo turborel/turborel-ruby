@@ -18,6 +18,9 @@ connection.execute(statement, values = []) # => Rows | Completion
 connection.open_cursor(statement, values = [], rows = 0)                 # => Batch
 connection.open_cursor_numbered(statement, cursor, values = [], rows = 0) # => Batch
 connection.fetch(statement, rows = 0, cursor: 0)                         # => Batch
+connection.open_scrollable(statement, values = [], rows = 0, cursor: 0)  # => Batch
+connection.fetch_scrolled(statement, orientation, rows = 1, cursor: 0)   # => Batch
+# orientation: :next, :prior, :first, :last, [:absolute, j], [:relative, j]
 connection.close(statement, cursor: 0)
 connection.describe(statement)             # => Statement
 connection.describe_cursor(statement, cursor = 0) # => Array<Column>
@@ -66,7 +69,17 @@ that parameter's `ordinal` position from 1, and its `Parameter`.
 statement's each IN at its place. An OUT `?` is given no value; its
 value is a column of the CALL's row. `execute` runs it with a value for each parameter and
 gives a query's `Rows`, a CALL's one row of its output parameters, or
-another statement's `Completion`. A string parameter compared with a
+another statement's `Completion`. Where the server grants `scroll`,
+which a connection asks for unless told, `open_scrollable` opens a
+query's cursor scrollable *(extension)*, read-only, and
+`fetch_scrolled` moves it by an orientation, then gives the row moved
+to first and each after it the next: `:prior`, `:first`, `:last`,
+`[:absolute, j]`, the jth row, from the last if j is negative,
+`[:relative, j]`, j rows on or back, or `:next`. A move off either end
+gives none, `more` false, and the cursor stays open, past its last row
+too, until `close` closes it or the transaction ends. A cursor opened
+otherwise is forward-only, and an orientation of it is refused, 42000,
+the cursor left as it was. A string parameter compared with a
 column is never cut to the column's length, so one longer matches
 nothing and warns nothing; one longer than 32767 characters or octets
 is refused, 07006; an INSERT or UPDATE into a shorter column cuts it,

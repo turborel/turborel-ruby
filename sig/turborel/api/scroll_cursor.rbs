@@ -1,0 +1,35 @@
+module Turborel
+  # A query's scrollable cursor, of the plain API.
+  class ScrollCursor
+    @client: Client::Connection
+    @statement: Client::Statement
+    @server: bool
+    @kept: Array[untyped]?
+    @before: bool
+    @rows: Array[Array[untyped]]
+    @at: Integer
+    @closed: bool
+
+    attr_reader fields: Array[String?]
+
+    def initialize: (Client::Connection client, String sql, Array[untyped] params) -> void
+    def next: () -> Array[untyped]?
+    def prior: () -> Array[untyped]?
+    def first: () -> Array[untyped]?
+    def last: () -> Array[untyped]?
+    def absolute: (Integer row) -> Array[untyped]?
+    def relative: (Integer rows) -> Array[untyped]?
+    def close: () -> void
+
+    private
+
+    def open_scrollable: (Array[untyped] params) -> void
+    def read_whole: (Array[untyped] params) -> void
+    def moved: (Symbol name, Integer offset) -> Array[untyped]?
+    def on_server: (Symbol name, Integer offset) -> Array[untyped]?
+    def before_first: (Symbol name, Integer offset) -> [Symbol, Integer]
+    def fetched: (Symbol name, Integer offset) -> Array[untyped]?
+    def in_memory: (Symbol name, Integer offset) -> Array[untyped]?
+    def place: (Symbol name, Integer offset, Integer count) -> Integer
+  end
+end

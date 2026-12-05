@@ -9,6 +9,8 @@ module Turborel
       include Copy
       include Export
       include Pipelines
+      include Debugging
+      include Scrolling
 
       @stream: Stream
       @target: Target?

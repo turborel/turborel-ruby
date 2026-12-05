@@ -138,12 +138,39 @@ module Turborel
         writer.u32(rows).flag(ends)
         Tail.put_attributes(writer, tail.fetch(:attributes, NO_ATTRIBUTES))
         put_cursor(writer, tail.fetch(:cursor, 0))
+        writer.u8(Tail::SCROLL) if tail[:scroll]
         Frame.encode(EXECUTE, writer.to_s)
       end
 
-      # @return [String] the frame of Fetch: statement, rows, then tail 3
-      def self.fetch(statement, rows:, cursor: 0)
-        Frame.encode(FETCH, put_cursor(Writer.new.u32(statement).u32(rows), cursor).to_s)
+      # The orientations of a Fetch, tag 24, by their codes [PROTOCOL Fetch
+      # 'F']; ABSOLUTE and RELATIVE carry their i64 after.
+      ORIENTATIONS = { prior: 1, first: 2, last: 3, absolute: 4, relative: 5 }.freeze
+
+      # Fetch: statement, rows, then tail 3, the cursor, and tail 24, the
+      # orientation: +:prior+, +:first+, +:last+, +[:absolute, j]+ or
+      # +[:relative, j]+, none of +nil+ or +:next+.
+      #
+      # @return [String] the frame
+      # @raise [Error] TB910 of an orientation none of those
+      def self.fetch(statement, rows:, cursor: 0, orientation: nil)
+        writer = put_cursor(Writer.new.u32(statement).u32(rows), cursor)
+        put_orientation(writer, orientation) if orientation && orientation != :next
+        Frame.encode(FETCH, writer.to_s)
+      end
+
+      # Writes tail 24, +orientation+.
+      #
+      # @return [void]
+      def self.put_orientation(writer, orientation)
+        name, offset = orientation
+        code = ORIENTATIONS[name] if name.is_a?(Symbol)
+        far = %i[absolute relative].include?(name)
+        unless code && far == offset.is_a?(Integer)
+          raise Error.misused("#{orientation.inspect} is no orientation of a scrollable cursor")
+        end
+
+        writer.u8(Tail::ORIENTATION).u8(code)
+        writer.i64(Integer(offset)) if far
       end
 
       # @return [String] the frame of Close: statement, then tail 3

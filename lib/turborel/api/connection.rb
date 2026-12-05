@@ -105,6 +105,28 @@ module Turborel
     # @raise [Error] SQLSTATE 26000 of a name no statement is prepared under
     def modes(name) = prepared(name).modes
 
+    # A scrollable cursor of +sql+, with +params+, a value for each of its
+    # ? marks: before its first row, moved by +next+, +prior+, +first+,
+    # +last+, +absolute+ and +relative+, each giving the row moved to or
+    # +nil+. With a block, gives it the cursor and closes the cursor after.
+    # Forward-only reading stays exec's and exec_prepared's.
+    #
+    # @param sql [String]
+    # @param params [Array]
+    # @yieldparam cursor [ScrollCursor]
+    # @return [ScrollCursor, Object] the cursor, or the block's value
+    # @raise [Error] the statement's, as the server reports it
+    def scroll(sql, params = [])
+      cursor = ScrollCursor.new(client, sql, params_of(params))
+      return cursor unless block_given?
+
+      begin
+        yield cursor
+      ensure
+        cursor.close
+      end
+    end
+
     # Destroys the statement prepared under +name+, as DEALLOCATE PREPARE
     # does.
     #

@@ -17,6 +17,8 @@ module Turborel
       CALLED: Integer
       DATABASE: Integer
       ROLE: Integer
+      SCROLL: Integer
+      ORIENTATION: Integer
       MAX_ATTRIBUTES: Integer
       MAX_ATTRIBUTE_NAME: Integer
       MAX_ATTRIBUTE_VALUE: Integer

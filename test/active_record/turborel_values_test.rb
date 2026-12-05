@@ -119,7 +119,10 @@ module ActiveRecord
         # lost, 08006, ConnectionFailed; 08T01, at connecting or after,
         # ConnectionRefused, which ActiveRecord neither reconnects nor
         # retries; 08007, a commit in doubt, CommitInDoubt, never taken as
-        # transient.
+        # transient; TBS01 and TBR04, a server gone, ConnectionFailed, so a
+        # connection made again, to the next host; class 40 ActiveRecord's
+        # rollback errors; TB911, never a deadlock ActiveRecord would retry,
+        # and class 25, StatementInvalid.
         def test_connect_refusals
           refusal = ->(state) { ::Turborel::Error.of(-919, state, "no") }
           again = TurborelAdapter.send(:connect_error, { username: "ann" }, refusal.call("08004"))
@@ -132,6 +135,8 @@ module ActiveRecord
           assert_equal [ConnectionRefused, ConnectionRefused], [held.class, Failures.kind(refusal.call("08T01"))]
           refute_kind_of ConnectionNotEstablished, held
           assert_equal CommitInDoubt, Failures.kind(refusal.call("08007"))
+          assert_equal([ConnectionFailed, ConnectionFailed, TransactionRollbackError, SerializationFailure, nil, nil],
+                       %w[TBS01 TBR04 40000 40001 TB911 25006].map { Failures.kind(refusal.call(_1)) })
         end
       end
     end

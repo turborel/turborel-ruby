@@ -18,6 +18,9 @@ connection.exec_params(sql, params)         # => Result
 connection.prepare(name, sql)               # => Result, of no rows
 connection.exec_prepared(name, params = []) # => Result
 connection.modes(name)                      # => [[mode, ordinal], ...]
+connection.scroll(sql, params = [])         # => ScrollCursor, or with a block its value
+cursor.next  cursor.prior  cursor.first  cursor.last  cursor.absolute(j)  cursor.relative(j)  # => row, or nil
+cursor.fields  cursor.close
 connection.deallocate(name)
 connection.transaction { |connection| ... } # => the block's value
 connection.autocommit   connection.autocommit = on   connection.in_transaction?
@@ -42,7 +45,15 @@ rows. `modes` gives each of its `?` marks' mode, `:in`, `:inout` or
 it: a CALL's as the server tells them, an OUT one given no value and
 read back as a column of the CALL's result; another statement's each IN.
 `exec_prepared` executes it with values, and `deallocate` destroys
-it. Each gives a `Turborel::Result`.
+it. Each gives a `Turborel::Result`. `scroll` opens a query's cursor
+scrollable, with `params`: it begins before the first row, and `next`,
+`prior`, `first`, `last`, `absolute(j)`, from the last if j is
+negative, and `relative(j)` each give the row moved to, an `Array` of
+its values, or `nil` off either end, where it stays. Where the server
+grants `scroll` it is the server's cursor, read-only, each move a fetch
+of one row; elsewhere the rows are read whole as it opens and moved over
+in memory. Given a block, `scroll` closes the cursor after. Reading
+forward stays `exec`'s.
 
 A connection's autocommit is off, as Turborel's is: a statement begins a
 transaction, which lasts until COMMIT or ROLLBACK. `autocommit = true`

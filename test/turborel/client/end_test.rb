@@ -119,6 +119,62 @@ module Turborel
             assert_equal [1, ""], [sent.count { _1.include?("COMMIT") }, rest]
           end
       end
+
+      # The Error +state+ of +code+, as the server writes it, of a
+      # transaction +active+ or not after it.
+      def failure(code, state, active)
+        writer.i32(code).str(state).str("#{state} told").flag(false).flag(false).flag(active)
+      end
+
+      # Verifies: [PROTOCOL Errors and notices] TBS01 and TBR04, a server
+      # serving nothing more: the connection lost, the statement and every
+      # one after never sent again on it.
+      def test_a_server_gone
+        [["TBS01", -917], ["TBR04", -917]].each do |state, code|
+          server = FakeServer.new do |peer|
+            peer.frame
+            peer.ready
+            peer.frame
+            peer.reply("E", failure(code, state, true))
+            peer.rest
+          end
+          connection = connect(server)
+          error = assert_fails([code, state]) { connection.query("UPDATE T SET N = 1") }
+
+          assert_equal ["#{state} told", true], [error.message, connection.lost?], state
+          assert_same error, assert_raises(Error) { connection.query("VALUES 1") }
+          assert_equal "", server.join, state
+        end
+      end
+
+      # Verifies: [PROTOCOL Errors and notices] class 40, the transaction
+      # ended, the connection kept; TB911, the transaction going on; TB918,
+      # TB910, TB912, TB914, TB915, TB916 and class 25, given whole, never
+      # of class 08, the connection kept and the transaction as the Error's
+      # active flag says; none run again on the driver's own, the next
+      # request the program's.
+      def test_errors_that_keep_the_connection
+        cases = [["40000", -913, false], ["40001", -913, false], ["40002", -913, false], ["TB911", -911, true],
+                 ["TB918", -918, true], ["TB910", -910, true], ["TB912", -912, false], ["TB914", -914, false],
+                 ["TB915", -915, true], ["TB916", -916, true], ["25000", -917, true], ["25001", -917, true],
+                 ["25006", -917, true]]
+        cases.each do |state, code, active|
+          server = FakeServer.new do |peer|
+            peer.frame
+            peer.ready
+            peer.frame
+            peer.reply("E", failure(code, state, active))
+            peer.frame.first
+          end
+          connection = connect(server)
+          error = assert_fails([code, state]) { connection.query("UPDATE T SET N = 1") }
+
+          assert_equal ["#{state} told", false, active], [error.message, connection.lost?, connection.in_transaction?]
+          connection.terminate
+
+          assert_equal "X".ord, server.join, state
+        end
+      end
     end
   end
 end

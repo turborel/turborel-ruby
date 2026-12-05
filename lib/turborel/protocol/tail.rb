@@ -42,6 +42,10 @@ module Turborel
       DATABASE = 21
       # (see ATTRIBUTES)
       ROLE = 22
+      # (see ATTRIBUTES)
+      SCROLL = 23
+      # (see ATTRIBUTES)
+      ORIENTATION = 24
       # The most attributes a message takes [PROTOCOL The tail].
       MAX_ATTRIBUTES = 32
       # The longest name of an attribute, in bytes [PROTOCOL The tail].

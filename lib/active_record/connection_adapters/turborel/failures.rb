@@ -20,8 +20,9 @@ module ActiveRecord
       module Failures
         # The error of each SQLSTATE.
         STATES = {
-          "22001" => ValueTooLong, "22003" => RangeError, "40001" => SerializationFailure,
-          "40002" => TransactionRollbackError, "TB920" => QueryCanceled
+          "22001" => ValueTooLong, "22003" => RangeError, "40000" => TransactionRollbackError,
+          "40001" => SerializationFailure, "40002" => TransactionRollbackError, "TB920" => QueryCanceled,
+          "TBS01" => ConnectionFailed, "TBR04" => ConnectionFailed
         }.freeze
 
         # The error of an integrity constraint violation, by what its message

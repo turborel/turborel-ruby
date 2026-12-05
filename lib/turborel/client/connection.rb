@@ -16,6 +16,7 @@ module Turborel
       include Export
       include Pipelines
       include Debugging
+      include Scrolling
 
       # @return [String] the session's authorization identifier, as Ready
       #   told it

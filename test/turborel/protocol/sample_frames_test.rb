@@ -5,7 +5,7 @@ require "test_helper"
 module Turborel
   module Protocol
     # Turborel's sample frames, test/fixtures/protocol-frames.tsv, a copy of
-    # its doc/client/05-protocol-frames.tsv at 41a79d2e, byte for byte
+    # its doc/client/05-protocol-frames.tsv at 6ed0dbdf, byte for byte
     # (RULES.md D17).
     class SampleFramesTest < Minitest::Test
       include TestSupport
@@ -42,7 +42,7 @@ module Turborel
       def test_the_file_as_laid_out
         all = samples
 
-        assert_equal 173, all.size
+        assert_equal 176, all.size
         assert_equal all.size, all.map(&:name).uniq.size
         directions = %w[client server]
 
@@ -208,6 +208,9 @@ module Turborel
           "prepare" => Requests.prepare(1, "SELECT K FROM T WHERE K > ?"),
           "execute" => Requests.execute(1, [nil, "", true], rows: 2, ends: false),
           "execute-cursor" => Requests.execute(1, [], rows: 0, ends: true, tail: { attributes: [%w[a b]], cursor: 7 }),
+          "execute-scroll" => Requests.execute(1, [], rows: 10, ends: false, tail: { scroll: true }),
+          "fetch-prior" => Requests.fetch(1, rows: 1, orientation: :prior),
+          "fetch-absolute" => Requests.fetch(1, rows: 1, orientation: [:absolute, -2]),
           "fetch" => Requests.fetch(1, rows: 100), "fetch-cursor" => Requests.fetch(1, rows: 4_294_967_295, cursor: 7),
           "close" => Requests.close(1), "close-cursor" => Requests.close(1, cursor: 7),
           "deallocate" => Requests.deallocate(4_294_967_295), "terminate" => Requests.terminate,

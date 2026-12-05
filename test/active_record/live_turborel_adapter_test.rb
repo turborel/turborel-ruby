@@ -108,6 +108,22 @@ module ActiveRecord
         assert_operator connection.instance_variable_get(:@statements).length, :<=, 2
       end
 
+      # Verifies: [CLIENT Prepared statements] ActiveRecord has no form of a
+      # scrollable cursor; through the connection beneath, a relation's SQL
+      # scrolled by the plain API's ScrollCursor within a transaction.
+      def test_a_relation_scrolled_beneath
+        ada = Author.create!(name: "Ada")
+        %w[Notes More Last].each { |title| ada.books.create!(title:, pages: 1) }
+        sql = Book.where(author: ada).order(:title).select(:title).to_sql
+        moved = Book.transaction do
+          connection.raw_connection.scroll(sql) do |cursor|
+            [cursor.last, cursor.prior, cursor.absolute(1), cursor.first]
+          end
+        end
+
+        assert_equal [["Notes"], ["More"], ["Last"], ["Last"]], moved
+      end
+
       # Verifies: [DESIGN] D2 transactions: committed, rolled back, nested
       # by savepoints, of an isolation level, an unknown level refused.
       def test_transactions

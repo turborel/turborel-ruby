@@ -217,6 +217,25 @@ module Turborel
                       Settings.pause(0.0, 0.0), Settings.pause(Settings.pause(0.0, 0.0), 0.0)]
       end
 
+      # Verifies: [CLIENT Several servers] a server answering TBS01, its
+      # store taken by a newer opener, or TBR04, a member removed from its
+      # group, passed for the next host as one gone.
+      def test_a_server_gone_passed_for_the_next
+        %w[TBS01 TBR04].each do |state|
+          gone = FakeServer.new do |peer|
+            peer.frame
+            peer.error(-917, state, "serves nothing more")
+          end
+          live = server(told: "NO")
+          hosts = "127.0.0.1:#{gone.port},127.0.0.1:#{live.port}"
+          connection = settings("turborel://ann@#{hosts}/?tls_mode=disable").connect
+
+          assert_equal "ANN", connection.authorization, state
+          connection.terminate
+          [gone, live].each(&:join)
+        end
+      end
+
       # Verifies: [CLIENT TLS by mode] prefer: TLS if the server takes it,
       # else plain TCP, connecting again after a failed handshake.
       def test_prefer_connects_again_over_plain_tcp
