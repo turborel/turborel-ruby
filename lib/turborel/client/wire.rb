@@ -18,9 +18,6 @@ module Turborel
       DRAIN_SECONDS = 1
       # (see DRAIN_SECONDS)
       DRAIN_BYTES = 64 * 1024
-      # SQLSTATE of a cluster node's certificate bound to other ranges, a
-      # statement's failure of class 28 that keeps the session.
-      CERTIFICATE_RANGES = "28T02"
       # The SQLSTATE class of a completion condition, a warning.
       WARNING_CLASS = "01"
       # The requests sent while a copy is under way.
@@ -31,17 +28,17 @@ module Turborel
       # exception, class 08, but 08003, which names another connection; a
       # server that serves nothing more, TBS01 of a store a newer opener
       # took or TBR04 of a member removed from its group, the server taken
-      # as gone; or class 28 of a connection exception's SQLCODE, as a user
-      # refused at login or dropped while signed in, but 28T02, a cluster
-      # node's certificate bound to other ranges, after which the server
-      # keeps the session [PROTOCOL Errors and notices].
+      # as gone; or class 28 with SQLCODE -919, credentials refused at login
+      # or a user dropped while signed in. A statement's class 28 has
+      # another SQLCODE, as 28T02 and SET SESSION AUTHORIZATION's 28000,
+      # and leaves the connection (Turborel's RULES.md D3720) [PROTOCOL
+      # Errors and notices].
       #
       # @param failure [Failure]
       # @return [Boolean]
       def self.ends_connection?(failure)
         state = failure.sqlstate
-        refused = failure.sqlcode == Error::CONNECTION_FAILURE_SQLCODE && state.start_with?("28") &&
-                  state != CERTIFICATE_RANGES
+        refused = failure.sqlcode == Error::CONNECTION_FAILURE_SQLCODE && state.start_with?("28")
         (state.start_with?("08") && state != "08003") || Error::GONE_SQLSTATES.include?(state) || refused
       end
 

@@ -44,7 +44,7 @@ gives where turborel-client has none.
 | 23 | An integrity constraint violation | no |
 | 24 | An invalid cursor state: 24000, a cursor open or not as the call needs | no |
 | 26 | An invalid SQL statement name: 26000, no such prepared statement | no |
-| 28 | Invalid authorization: 28000, credentials refused; 28T02, a cluster node's certificate bound to other ranges, of a statement, given whole and never retried, the session kept, as the server keeps it (turborel-client drops it, turborel#120) | yes, of SQLCODE -919, as at login or a user dropped while signed in (turborel#121); never of 28T02 |
+| 28 | Invalid authorization: 28000, credentials refused at login or a user dropped while signed in, of SQLCODE -919; a statement's class 28 has another SQLCODE, as 28T02, SQLCODE -104, a cluster node's certificate bound to other ranges, and SET SESSION AUTHORIZATION's 28000, given whole, never retried (Turborel's RULES.md D3720) | of SQLCODE -919 alone, the server closing it; never of another SQLCODE |
 | 53 | Insufficient resources: 53100, a login refused while the database waits for room under STORAGE.MAX_BYTES, connecting by settings passing it for the next host and making no round again for it; of a statement, a failure of its own | no |
 | 0P | An invalid role specification: 0P000, a role named as a session begins, at login, ChangeUser or Reset, that is none or not granted | yes, there |
 | 42 | A syntax error or access rule violation: 42000, run directly or prepared, or a breakpoint in a routine the user holds no DEBUG on | no |

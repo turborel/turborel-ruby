@@ -176,27 +176,29 @@ module Turborel
         end
       end
 
-      # Verifies: [PROTOCOL Errors and notices] 28T02, SQLCODE -919, of a
-      # statement on a compute node, decided by its SQLSTATE: given whole,
-      # never taken as a connection lost by its SQLCODE, the connection kept
-      # and nothing sent again; 28000 of SQLCODE -919 of a statement, a user
-      # dropped while signed in, loses the connection, as the server ends
-      # it.
+      # Verifies: [PROTOCOL Errors and notices] 28T02, SQLCODE -104, of a
+      # statement on a compute node, and SET SESSION AUTHORIZATION's 28000,
+      # of another SQLCODE than -919: given whole, the connection kept and
+      # nothing sent again; 28000 of SQLCODE -919, a user dropped while
+      # signed in, loses the connection, as the server ends it (Turborel's
+      # RULES.md D3720).
       def test_a_certificate_bound_to_other_ranges
-        server = FakeServer.new do |peer|
-          peer.frame
-          peer.ready
-          peer.frame
-          peer.reply("E", failure(-919, "28T02", false))
-          peer.frame.first
+        [[-104, "28T02"], [-104, "28000"]].each do |code, state|
+          server = FakeServer.new do |peer|
+            peer.frame
+            peer.ready
+            peer.frame
+            peer.reply("E", failure(code, state, false))
+            peer.frame.first
+          end
+          connection = connect(server)
+          error = assert_fails([code, state]) { connection.query("SET SESSION AUTHORIZATION 'BOB'") }
+
+          assert_equal ["#{state} told", false], [error.message, connection.lost?]
+          connection.terminate
+
+          assert_equal "X".ord, server.join
         end
-        connection = connect(server)
-        error = assert_fails([-919, "28T02"]) { connection.query("SELECT N FROM T") }
-
-        assert_equal ["28T02 told", false], [error.message, connection.lost?]
-        connection.terminate
-
-        assert_equal "X".ord, server.join
         dropped = FakeServer.new do |peer|
           peer.frame
           peer.ready
