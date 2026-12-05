@@ -211,6 +211,25 @@ module Turborel
         assert_same gone, assert_raises(Error) { connection.query("VALUES 2") }
         dropped.join
       end
+
+      # Verifies: [PROTOCOL ChangeUser 'U'] a ChangeUser refused fails the
+      # connection whatever its SQLSTATE: 0P000 of a role, of SQLCODE -104,
+      # and a refusal of another class, as 42000, each loses it.
+      def test_a_change_of_user_refused_loses_the_connection
+        [[-104, "0P000"], [-102, "42000"]].each do |code, state|
+          server = FakeServer.new do |peer|
+            peer.frame
+            peer.ready(%w[change-user role])
+            peer.frame
+            peer.error(code, state, "refused")
+          end
+          connection = connect(server)
+
+          assert_fails([code, state]) { connection.change_user("bob", Trust.new, role: "CLERK") }
+          assert_predicate connection, :lost?, state
+          server.join
+        end
+      end
     end
   end
 end
