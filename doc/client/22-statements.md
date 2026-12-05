@@ -66,7 +66,11 @@ that parameter's `ordinal` position from 1, and its `Parameter`.
 statement's each IN at its place. An OUT `?` is given no value; its
 value is a column of the CALL's row. `execute` runs it with a value for each parameter and
 gives a query's `Rows`, a CALL's one row of its output parameters, or
-another statement's `Completion`. `open_cursor` opens a query's cursor
+another statement's `Completion`. A string parameter compared with a
+column is never cut to the column's length, so one longer matches
+nothing and warns nothing; one longer than 32767 characters or octets
+is refused, 07006; an INSERT or UPDATE into a shorter column cuts it,
+warning 01004. `open_cursor` opens a query's cursor
 and gives at most `rows` of its rows, all if 0, as a `Batch` that says
 whether the cursor has `more`; `fetch` gives the next; the cursor closes
 once its last row is given, or by `close`. `open_cursor_numbered` opens
@@ -105,6 +109,7 @@ transaction active after it.
 |---|---|---|
 | the server's | the server's | A statement that fails, as the server reports it: 07001 values short of the parameters, 24000 a cursor open or not as the call needs, 26000 no such statement, 42000 a statement that cannot be prepared, 2200W a value with no serialization, 40002 a commit that fails |
 | TB920 | -920 | The statement cancelled |
+| 07006 | -921 | A string parameter longer than 32767 characters or octets |
 | 28000 | -919 | A `change_user` refused, which closes the connection |
 | 08006 | -919 | A method needing a capability the server did not grant, before anything is sent, the connection kept; a reply out of turn, malformed or too long, or a closed connection, the connection lost |
 

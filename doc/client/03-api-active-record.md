@@ -46,7 +46,8 @@ ActiveRecord's default time zone, a date as a DATE, a time of day as a
 TIME, a decimal exactly. Bound to a `?` mark, a string longer than
 the column an INSERT assigns it to is cut to the column's length, the
 statement warning 01004; compared with a column, it is never cut, so it
-matches no shorter value. Written as a literal, it fails as too long. A literal of a datetime is typed, `DATE
+matches no shorter value; and one longer than 32767 characters is
+refused, 07006. Written as a literal, it fails as too long. A literal of a datetime is typed, `DATE
 '2024-01-02'`, and of a binary string written `X'00ff'`. Names are
 written in double quotes, so a table or column is named in the case
 ActiveRecord gives it; SQL a program writes itself quotes them too, as

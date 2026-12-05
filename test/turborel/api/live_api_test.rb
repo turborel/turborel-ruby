@@ -124,6 +124,10 @@ module Turborel
     # cut to it by an INSERT, with warning 01004, string data, right
     # truncation; compared with the column, never cut, so matching no row,
     # with no warning, with ORDER BY or without.
+    # Verifies: [CLIENT Prepared statements] a string parameter compared
+    # with a column never cut; one of 32767 characters taken, one longer
+    # refused with 07006; an INSERT or UPDATE into a shorter column cutting
+    # it with 01004.
     def test_a_value_cut_warns
       plain do |c|
         c.exec("CREATE TABLE CUT (S VARCHAR(5))")
@@ -136,6 +140,13 @@ module Turborel
 
           assert_equal [[], nil], [rows, c.client.warning], order
         end
+        c.prepare("longest", "SELECT S FROM CUT WHERE S = ?")
+
+        assert_equal [], c.exec_prepared("longest", ["x" * 32_767]).values
+        assert_fails([-921, "07006"]) { c.exec_prepared("longest", ["x" * 32_768]) }
+        updated = c.exec_params("UPDATE CUT SET S = ?", ["ijklmnop"])
+
+        assert_equal ["01004", [["ijklm"]]], [updated.sqlstate, c.exec("SELECT S FROM CUT").values]
         c.exec("ROLLBACK")
       end
     end
