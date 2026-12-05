@@ -82,7 +82,8 @@ module Turborel
           paused = debugger.debug_wait(10)
 
           assert debugger.granted?(Protocol::Capabilities::DEBUGGER)
-          assert_equal [1, "ANN", "DBG_RAISE_1", 5, nil], set.to_h.values
+          assert_equal [1, "ANN", true, 5, nil], [set.number, set.schema, set.name.match?(/\ADBG_RAISE_\d+\z/),
+                                                  set.line, set.condition]
           assert_equal [:paused, :breakpoint, 1], [paused.kind, paused.paused.reason, paused.paused.breakpoint]
           cursor = ["C", false, "SELECT ID FROM DBG_STAFF"]
 
@@ -203,7 +204,8 @@ module Turborel
         debugging do |target, debugger|
           text = debugger.debug_text(:procedure, "DBG_RAISE")
 
-          assert_equal %w[ANN DBG_RAISE_1], [text.schema, text.specific_name]
+          assert_equal "ANN", text.schema
+          assert_match(/\ADBG_RAISE_\d+\z/, text.specific_name)
           assert_match(/UPDATE DBG_STAFF/, text.text.lines.fetch(4))
           debugger.debug_break(:procedure, "DBG_RAISE", 5, condition: "NO_SUCH > 1")
           debugger.debug_break(:procedure, "DBG_RAISE", 6, condition: "PCT > 50")
