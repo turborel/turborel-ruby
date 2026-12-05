@@ -101,7 +101,6 @@ module Turborel
       #   under :skip, the failure of undoing the requests after a failed one
       def run
         skip = @on_error == :skip
-        @queued.each { |kind, subject| @connection.__send__(:stale_closed, subject) if kind == :execute }
         began = @connection.in_transaction?
         sent = skip ? guarded(@queued) : @queued
         outcomes = run_windows(sent, skip)

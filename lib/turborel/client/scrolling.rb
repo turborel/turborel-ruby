@@ -22,10 +22,9 @@ module Turborel
       def open_scrollable(statement, values = [], rows = 0, cursor: 0)
         needs(false, Protocol::Capabilities::SCROLL)
         needs(cursor.zero?, Protocol::Capabilities::CURSORS)
-        stale_closed(statement)
         ends = @autocommit && @granted.include?(Protocol::Capabilities::FETCH_ENDS)
         execute_frame(statement, values, rows, ends, { attributes: carried_attributes, cursor:, scroll: true })
-        cursor_kept(statement, cursor, batch, scrollable: true)
+        batch
       end
 
       # Moves +statement+'s scrollable cursor numbered +cursor+ as

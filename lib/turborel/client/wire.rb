@@ -172,14 +172,6 @@ module Turborel
       # transaction; Ready ends a login or a change of user, which renews
       # the session as reset does, its transaction rolled back.
       def noted(reply)
-        was = @active
-        noted_state(reply)
-        transaction_ended if was && !@active
-        reply
-      end
-
-      # Notes what +reply+ says of the session's transaction and warning.
-      def noted_state(reply)
         case reply
         when Protocol::Replies::Complete then completed(reply)
         when Protocol::Replies::Ready then @active = false
@@ -191,6 +183,7 @@ module Turborel
         when Protocol::Replies::Rows, Protocol::Replies::Suspended, Protocol::Replies::LobData,
              Protocol::Replies::LobLocator then @active = true
         end
+        reply
       end
 
       # Notes the completion +complete+.

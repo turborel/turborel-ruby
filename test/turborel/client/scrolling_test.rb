@@ -121,30 +121,6 @@ module Turborel
         assert_equal(["18040200000000000000", "", "1801", "1803"],
                      sent[2..5].map { _1.last.delete_prefix("0000000001000000") })
       end
-
-      # Verifies: [CLIENT Prepared statements] a cursor left open across its
-      # transaction's end closed before its statement runs again
-      # (turborel#119), a 24000 of that Close, a cursor the server did
-      # close, taken as closed; none closed of a cursor read to its end, or
-      # within the transaction.
-      def test_a_cursor_kept_open_closed_before_it_runs_again
-        cursor_state = lambda { |peer|
-          peer.reply("E", Protocol::Writer.new.i32(-510).str("24000").str("not open").flag(false).flag(false)
-                                             .flag(false))
-        }
-        done = lambda(&:complete)
-        server = scripted(GRANTED, [found(1), done, done, found(1), done, cursor_state, found(1)])
-        connection = connect(server)
-        statement = connection.prepare("SELECT N FROM T")
-        connection.open_cursor(statement, [], 1)
-        connection.query("COMMIT")
-        connection.open_cursor(statement, [], 1)
-        connection.query("ROLLBACK")
-        connection.open_cursor(statement, [], 1)
-        connection.terminate
-
-        assert_equal %w[P E Q C E Q C E X], server.join.map(&:first)
-      end
     end
   end
 end

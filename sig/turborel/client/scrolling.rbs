@@ -1,7 +1,7 @@
 module Turborel
   module Client
     # Scrollable cursors.
-    module Scrolling : Wire, Statements, CursorsKept
+    module Scrolling : Wire, Statements
       @autocommit: bool
 
       def open_scrollable: (Statement statement, ?Array[value] values, ?Integer rows, ?cursor: Integer) -> Batch

@@ -64,7 +64,6 @@ module Turborel
       # @raise [Error] the server's: SQLSTATE 07001 if the values are not
       #   one for each parameter; the statement's; a connection failure
       def execute(statement, values = [])
-        stale_closed(statement)
         execute_frame(statement, values, 0, @autocommit, { attributes: carried_attributes })
         return completion_reply if statement.columns.empty?
 
@@ -93,10 +92,9 @@ module Turborel
       #   other than 0 if cursors was not granted
       def open_cursor_numbered(statement, cursor, values = [], rows = 0)
         needs(cursor.zero?, Protocol::Capabilities::CURSORS)
-        stale_closed(statement)
         ends = @autocommit && @granted.include?(Protocol::Capabilities::FETCH_ENDS)
         execute_frame(statement, values, rows, ends, { attributes: carried_attributes, cursor: })
-        cursor_kept(statement, cursor, batch)
+        batch
       end
 
       # At most +rows+ more rows of +statement+'s cursor numbered
@@ -108,7 +106,7 @@ module Turborel
       def fetch(statement, rows = 0, cursor: 0)
         needs(cursor.zero?, Protocol::Capabilities::CURSORS)
         send_frame(Protocol::Requests.fetch(statement.number, rows:, cursor:))
-        cursor_kept(statement, cursor, batch)
+        batch
       end
 
       # Closes +statement+'s cursor numbered +cursor+ [PROTOCOL Close 'C'].
@@ -118,7 +116,6 @@ module Turborel
       #   failure
       def close(statement, cursor: 0)
         needs(cursor.zero?, Protocol::Capabilities::CURSORS)
-        cursor_closed(statement, cursor)
         send_frame(Protocol::Requests.close(statement.number, cursor:))
         completion_reply
         nil
@@ -130,7 +127,6 @@ module Turborel
       # @raise [Error] the server's: 26000 if there is no such statement,
       #   24000 if a cursor of it is open; a connection failure
       def deallocate(statement)
-        stale_closed(statement)
         send_frame(Protocol::Requests.deallocate(statement.number))
         completion_reply
         nil

@@ -44,7 +44,6 @@ require_relative "turborel/client/tls"
 
 require_relative "turborel/client/canceller"
 require_relative "turborel/client/copy"
-require_relative "turborel/client/cursors_kept"
 require_relative "turborel/client/debugging"
 require_relative "turborel/client/export"
 require_relative "turborel/client/identity"

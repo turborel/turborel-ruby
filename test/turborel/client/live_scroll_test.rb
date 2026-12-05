@@ -60,27 +60,28 @@ module Turborel
         plain.close
       end
 
-      # Verifies: [CLIENT Prepared statements] a cursor left open, forward
-      # or scrollable, across its transaction's COMMIT or ROLLBACK, which
-      # turboreld keeps open (turborel#119), closed by the driver before
-      # its statement runs again or is destroyed: the statement executed,
-      # its cursor opened again, after the transaction's end.
-      def test_a_cursor_across_the_end_of_its_transaction
+      # Verifies: [PROTOCOL Execute 'E'] a transaction's end, by COMMIT or
+      # ROLLBACK, closes every cursor opened in it, forward or scrollable: a
+      # Fetch of one after fails with 24000, and an Execute of its statement
+      # opens it anew, with no Close before it.
+      def test_a_cursor_closed_by_its_transaction_s_end
         connect do |c|
-          c.query("CREATE TABLE KEPT_OPEN (N INTEGER)")
-          c.query("INSERT INTO KEPT_OPEN VALUES (1), (2), (3)")
+          c.query("CREATE TABLE ENDED_CURSOR (N INTEGER)")
+          c.query("INSERT INTO ENDED_CURSOR VALUES (1), (2), (3)")
           c.query("COMMIT")
-          forward = c.prepare("SELECT N FROM KEPT_OPEN ORDER BY N")
-          scrolled = c.prepare("SELECT N FROM KEPT_OPEN ORDER BY N DESC")
+          forward = c.prepare("SELECT N FROM ENDED_CURSOR ORDER BY N")
+          scrolled = c.prepare("SELECT N FROM ENDED_CURSOR ORDER BY N DESC")
           c.open_cursor(forward, [], 1)
           c.open_scrollable(scrolled, [], 1)
           c.query("COMMIT")
 
+          assert_equal "24000", assert_raises(Error) { c.fetch(forward, 1) }.sqlstate
           assert_equal [[[1]], [[3]]], [c.open_cursor(forward, [], 1).rows, c.open_scrollable(scrolled, [], 1).rows]
           c.query("ROLLBACK")
 
+          assert_equal "24000", assert_raises(Error) { c.fetch_scrolled(scrolled, :first) }.sqlstate
           assert_equal [[[1], [2], [3]], nil], [c.execute(forward).rows, c.deallocate(scrolled)]
-          c.query("DROP TABLE KEPT_OPEN CASCADE")
+          c.query("DROP TABLE ENDED_CURSOR CASCADE")
           c.query("COMMIT")
         end
       end

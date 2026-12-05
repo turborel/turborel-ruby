@@ -134,9 +134,9 @@ conn.terminate
 []
 ```
 
-A cursor still open as its transaction ends, by COMMIT or ROLLBACK,
-is closed by the driver before its statement runs again, as the server
-keeps it open (turborel#119). A cursor opened again while it is open, fetched or closed while it is
+A transaction's end, by COMMIT, ROLLBACK or autocommit, closes every
+cursor opened in it, so a fetch after fails with 24000, and the
+statement executed again opens it anew. A cursor opened again while it is open, fetched or closed while it is
 not, or a statement deallocated while a cursor of it is open, fails
 with SQLSTATE 24000. A cursor is read within its transaction, as
 [Transactions](05-transactions.md) tells.

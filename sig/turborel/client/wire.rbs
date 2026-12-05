@@ -40,8 +40,6 @@ module Turborel
       def needs: (bool allowed, String name) -> void
       def carried_attributes: () -> Array[[String, String]]
       def receive: (?Symbol answer) -> Protocol::Replies::reply
-      def noted_state: (Protocol::Replies::reply reply) -> void
-      def transaction_ended: () -> void
       def took: (Protocol::Replies::reply reply) -> Protocol::Replies::reply?
       def notice: (Protocol::Replies::Notice notice) -> void
       def events_kept: () -> Array[Debug::Event]
