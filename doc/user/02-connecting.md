@@ -139,7 +139,9 @@ reconnects nor retries.
 waits: `connect` to connect, to begin TLS and for each step of the
 login, 30 seconds by default; `read` for each read and write after, no
 limit by default, as a statement may run as long as it must. A
-connection's `read_timeout=` changes it. A wait that runs out loses the
+connection's `read_timeout=` changes it. A wait a signal interrupts goes
+on with the time left of its limit, never the whole timeout again. A
+wait that runs out loses the
 connection, SQLSTATE 08006, saying the server did not answer in time. A
 named pipe is bounded only as it is opened. A reply longer than the
 connection's `max_body`, 16 MiB unless the program sets it, loses the

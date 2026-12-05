@@ -17,6 +17,7 @@ module Turborel
       include Pipelines
       include Debugging
       include Scrolling
+      include CursorsKept
 
       # @return [String] the session's authorization identifier, as Ready
       #   told it

@@ -1,0 +1,20 @@
+module Turborel
+  module Client
+    # The cursors a connection left open.
+    module CursorsKept : Wire
+      @transactions_ended: Integer?
+      @cursors_open: Hash[[Integer, Integer], [Integer, bool]]?
+
+      CURSOR_STATE: String
+
+      private
+
+      def transactions_ended: () -> Integer
+      def transaction_ended: () -> void
+      def cursors_open: () -> Hash[[Integer, Integer], [Integer, bool]]
+      def cursor_kept: (Statement statement, Integer cursor, Batch batch, ?scrollable: bool) -> Batch
+      def cursor_closed: (Statement statement, Integer cursor) -> [Integer, bool]?
+      def stale_closed: (Statement statement) -> void
+    end
+  end
+end

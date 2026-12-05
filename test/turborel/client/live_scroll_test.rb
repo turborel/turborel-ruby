@@ -59,6 +59,31 @@ module Turborel
         plain.exec("ROLLBACK")
         plain.close
       end
+
+      # Verifies: [CLIENT Prepared statements] a cursor left open, forward
+      # or scrollable, across its transaction's COMMIT or ROLLBACK, which
+      # turboreld keeps open (turborel#119), closed by the driver before
+      # its statement runs again or is destroyed: the statement executed,
+      # its cursor opened again, after the transaction's end.
+      def test_a_cursor_across_the_end_of_its_transaction
+        connect do |c|
+          c.query("CREATE TABLE KEPT_OPEN (N INTEGER)")
+          c.query("INSERT INTO KEPT_OPEN VALUES (1), (2), (3)")
+          c.query("COMMIT")
+          forward = c.prepare("SELECT N FROM KEPT_OPEN ORDER BY N")
+          scrolled = c.prepare("SELECT N FROM KEPT_OPEN ORDER BY N DESC")
+          c.open_cursor(forward, [], 1)
+          c.open_scrollable(scrolled, [], 1)
+          c.query("COMMIT")
+
+          assert_equal [[[1]], [[3]]], [c.open_cursor(forward, [], 1).rows, c.open_scrollable(scrolled, [], 1).rows]
+          c.query("ROLLBACK")
+
+          assert_equal [[[1], [2], [3]], nil], [c.execute(forward).rows, c.deallocate(scrolled)]
+          c.query("DROP TABLE KEPT_OPEN CASCADE")
+          c.query("COMMIT")
+        end
+      end
     end
   end
 end

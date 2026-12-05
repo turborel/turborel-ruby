@@ -79,7 +79,10 @@ to first and each after it the next: `:prior`, `:first`, `:last`,
 gives none, `more` false, and the cursor stays open, past its last row
 too, until `close` closes it or the transaction ends. A cursor opened
 otherwise is forward-only, and an orientation of it is refused, 42000,
-the cursor left as it was. A string parameter compared with a
+the cursor left as it was. A cursor, scrollable or forward, left open as
+its transaction ends is closed by the driver before its statement is
+executed again or destroyed, as turboreld keeps it open and refuses the
+statement's next Execute with 24000 until a Close (turborel#119). A string parameter compared with a
 column is never cut to the column's length, so one longer matches
 nothing and warns nothing; one longer than 32767 characters or octets
 is refused, 07006; an INSERT or UPDATE into a shorter column cuts it,

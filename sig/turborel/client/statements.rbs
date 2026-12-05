@@ -1,7 +1,7 @@
 module Turborel
   module Client
     # A connection's statements.
-    module Statements : Wire
+    module Statements : Wire, CursorsKept
       @autocommit: bool
       @next_statement: Integer
 
