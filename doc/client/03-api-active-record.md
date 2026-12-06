@@ -35,7 +35,11 @@ and as its own file is required. Its configuration's keys are the
 connection settings of `Turborel::Client::Options`, by the same names,
 `username` naming the user and `database` the database, or a `url`, a
 `turborel://` URI;
-`statement_limit` bounds the statements kept prepared, 1000 by default.
+`statement_limit` bounds the statements kept prepared, 1000 by default
+and at most, below SERVER.MAX_STATEMENTS of 1024, a larger one taken as
+1000; the statement prepared longest ago is destroyed as another takes
+its place, and each with the connection. A statement with bound values
+not prepared is destroyed as it returns.
 Each connection is a `Turborel::Connection`, its autocommit on outside a
 transaction. ActiveRecord has no form of a scrollable cursor, its
 relations read forward, so a program scrolls through the connection

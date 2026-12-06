@@ -59,6 +59,8 @@ module Turborel
 
       private
 
+      def unbegun: () -> void
+
       def challenged: (Protocol::Replies::reply reply, Mechanism mechanism) -> void
       def ready: (Protocol::Replies::Ready reply, Mechanism mechanism, Offer offer) -> void
       def hello: (String frame) -> void

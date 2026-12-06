@@ -88,6 +88,12 @@ module Turborel
         @settings = {}
         @lost = nil
         @next_statement = 0
+        @dropped = Thread::Queue.new
+        unbegun
+      end
+
+      # A session not begun: no transaction, no notices, no attributes.
+      def unbegun
         @active = false
         @autocommit = false
         @warning = nil

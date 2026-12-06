@@ -133,9 +133,15 @@ module ActiveRecord
 
       # Prepared statements kept, each destroyed as it is dropped.
       class StatementPool < ConnectionAdapters::StatementPool
-        # A pool of at most +limit+ statements of +adapter+'s connection.
+        # The most kept, below SERVER.MAX_STATEMENTS's default of 1024 with
+        # room for the statements the plain API holds, as a larger limit
+        # configured would have the server refuse a prepare, TB918.
+        MOST = 1000
+
+        # A pool of at most +limit+ statements of +adapter+'s connection,
+        # 1000 if none or more.
         def initialize(adapter, limit)
-          super(limit)
+          super([limit || MOST, MOST].min)
           @adapter = adapter
         end
 

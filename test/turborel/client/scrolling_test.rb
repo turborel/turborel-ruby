@@ -121,6 +121,29 @@ module Turborel
         assert_equal(["18040200000000000000", "", "1801", "1803"],
                      sent[2..5].map { _1.last.delete_prefix("0000000001000000") })
       end
+
+      # Verifies: [CLIENT Prepared statements] a scrollable cursor that
+      # cannot be opened has its statement destroyed; a statement dropped,
+      # as a cursor freed unclosed, destroyed before the next prepare, its
+      # cursor closed first where the server says it is open (24000), any
+      # other refusal given.
+      def test_statements_released
+        done = lambda(&:complete)
+        refused = ->(state) { ->(peer) { peer.error(-501, state, "#{state} told") } }
+        server = scripted(GRANTED, [refused.call("42000"), done, refused.call("24000"), done, done,
+                                    ->(peer) { peer.prepared(1, 0, "N") }, refused.call("26000")])
+        plain = Turborel::Connection.new(connect(server))
+        assert_fails([-501, "42000"]) { plain.scroll("SELECT N FROM T") }
+        plain.client.dropped(0)
+
+        assert_equal 1, plain.client.prepare("SELECT N FROM T").number
+        plain.client.dropped(1)
+        assert_fails([-501, "26000"]) { plain.client.prepare("SELECT N FROM T") }
+        plain.close
+        sent = server.join
+
+        assert_equal(%w[E D D C D P D], sent[1..7].map(&:first))
+      end
     end
   end
 end

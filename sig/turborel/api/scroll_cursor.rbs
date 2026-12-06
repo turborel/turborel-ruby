@@ -20,9 +20,11 @@ module Turborel
     def absolute: (Integer row) -> Array[untyped]?
     def relative: (Integer rows) -> Array[untyped]?
     def close: () -> void
+    def self.dropping: (Client::Connection client, Integer number) -> ^(Integer) -> void
 
     private
 
+    def opened: (Array[untyped] params) -> void
     def open_scrollable: (Array[untyped] params) -> void
     def read_whole: (Array[untyped] params) -> void
     def moved: (Symbol name, Integer offset) -> Array[untyped]?

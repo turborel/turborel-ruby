@@ -7,6 +7,9 @@ module Turborel
     # a batch at a time; and prepared statements, executed, their cursors
     # opened, fetched and closed, numbered with cursors, described.
     module Statements
+      # SQLSTATE of a statement's cursor open, or of a cursor not open.
+      CURSOR_OPEN = "24000"
+
       # Runs +sql+, a direct SQL statement, in the connection's session: a
       # query's Rows, or another statement's Completion; under autocommit
       # the transaction ended with it [PROTOCOL Query 'Q'].
@@ -48,6 +51,7 @@ module Turborel
       # @raise [Error] the server's: SQLSTATE 42000 if it is not
       #   preparable; a connection failure
       def prepare(sql)
+        release_dropped
         number = @next_statement
         @next_statement = (@next_statement + 1) & Protocol::Writer::MAX_U32
         send_frame(Protocol::Requests.prepare(number, sql))
@@ -132,6 +136,18 @@ module Turborel
         nil
       end
 
+      # Takes the statement numbered +number+ as dropped by an object that
+      # held it, to be destroyed before the next prepare, its cursor closed
+      # if open; safe from a finalizer, as it sends nothing.
+      #
+      # @api private
+      # @param number [Integer]
+      # @return [void]
+      def dropped(number)
+        @dropped << number
+        nil
+      end
+
       # +statement+ described again by the server, as it is now [PROTOCOL
       # Describe 'Y'].
       #
@@ -158,6 +174,23 @@ module Turborel
       end
 
       private
+
+      # Destroys each statement dropped, closing first a cursor of it still
+      # open, so a program that drops what it holds never reaches
+      # SERVER.MAX_STATEMENTS.
+      def release_dropped
+        while (number = @dropped.pop(timeout: 0))
+          statement = Statement.new(number:, parameters: [], columns: [])
+          begin
+            deallocate(statement)
+          rescue Error => e
+            raise unless e.sqlstate == CURSOR_OPEN
+
+            close(statement)
+            deallocate(statement)
+          end
+        end
+      end
 
       # Sends the Execute of +statement+ with +values+.
       def execute_frame(statement, values, rows, ends, tail)

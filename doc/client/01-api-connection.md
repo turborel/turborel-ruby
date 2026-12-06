@@ -55,6 +55,18 @@ of one row; elsewhere the rows are read whole as it opens and moved over
 in memory. Given a block, `scroll` closes the cursor after. Reading
 forward stays `exec`'s.
 
+A server holds at most SERVER.MAX_STATEMENTS prepared statements of a
+connection, 1024 by default, and refuses another with TB918, so each
+statement the plain API prepares is destroyed as the program lets it
+go. `exec_params` destroys its statement as it returns, whether it ran
+or failed. One prepared under a name lasts until `deallocate`, another
+`prepare` under the name, or `close`. A scrollable cursor's statement is
+destroyed by `close`, as `scroll` with a block closes it, as soon as its
+rows are read where the server does not grant `scroll`, and as it fails
+to open. A cursor of the server's dropped unclosed is destroyed, its
+cursor closed, before the connection's next prepare once the garbage
+collector frees it.
+
 A connection's autocommit is off, as Turborel's is: a statement begins a
 transaction, which lasts until COMMIT or ROLLBACK. `autocommit = true`
 makes each statement its own transaction. `transaction` runs the block

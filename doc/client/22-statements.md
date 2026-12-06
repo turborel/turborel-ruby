@@ -93,7 +93,11 @@ once its last row is given, or by `close`. `open_cursor_numbered` opens
 the cursor of its number, several open at once; `fetch` and `close`
 take `cursor:`. `describe` gives the statement as the server prepares it
 now, `describe_cursor` an open cursor's columns, and `deallocate` lets
-the statement go.
+the statement go. A `Statement` is a value, the number the server gave
+it, so the server's statement lasts until `deallocate`, or until the
+connection ends, whatever becomes of the value; a connection holds at
+most SERVER.MAX_STATEMENTS of them, 1024 by default, and the server
+refuses another with TB918.
 
 The transaction begins with the first statement and lasts until COMMIT
 or ROLLBACK; `in_transaction?` says whether it is active, as the server

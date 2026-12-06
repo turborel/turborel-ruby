@@ -6,7 +6,10 @@ module Turborel
   # of its values, or +nil+ off either end, where it stays. Where the
   # server grants scroll, it is the server's scrollable cursor, read-only,
   # each move a Fetch of one row [CLIENT Prepared statements]; elsewhere the
-  # query's rows are read whole as it opens and moved over in memory.
+  # query's rows are read whole as it opens and moved over in memory, its
+  # statement destroyed at once. A server's cursor dropped unclosed is
+  # destroyed, with its statement, before the connection's next prepare once
+  # the garbage collector frees it.
   class ScrollCursor
     # @return [Array<String>] its columns' names
     attr_reader :fields
@@ -19,8 +22,15 @@ module Turborel
       @statement = client.prepare(sql)
       @fields = @statement.columns.map(&:name)
       @server = client.granted?(Protocol::Capabilities::SCROLL)
-      @server ? open_scrollable(params) : read_whole(params)
+      opened(params)
     end
+
+    # A finalizer that gives +client+ the statement numbered +number+ as
+    # dropped, holding neither the cursor nor its statement.
+    #
+    # @api private
+    # @return [Proc]
+    def self.dropping(client, number) = ->(_id) { client.dropped(number) }
 
     # @return [Array, nil] the next row
     def next = moved(:next, 0)
@@ -49,11 +59,27 @@ module Turborel
       return if @closed || @client.lost?
 
       @closed = true
-      @client.close(@statement) if @server
+      return unless @server
+
+      ObjectSpace.undefine_finalizer(self)
+      @client.close(@statement)
       @client.deallocate(@statement)
     end
 
     private
+
+    # Opens the cursor, the statement destroyed if it cannot be.
+    def opened(params)
+      if @server
+        open_scrollable(params)
+        ObjectSpace.define_finalizer(self, ScrollCursor.dropping(@client, @statement.number))
+      else
+        read_whole(params)
+      end
+    rescue Error
+      @client.deallocate(@statement) unless @client.lost?
+      raise
+    end
 
     # Opens the server's cursor; the first row it sends kept, given by the
     # first move to it, as the cursor here begins before it.
@@ -67,6 +93,7 @@ module Turborel
       outcome = @client.execute(@statement, params)
       @rows = outcome.is_a?(Client::Rows) ? outcome.rows : []
       @at = 0
+      @client.deallocate(@statement)
     end
 
     # The row the move +name+, by +offset+ of ABSOLUTE and RELATIVE,

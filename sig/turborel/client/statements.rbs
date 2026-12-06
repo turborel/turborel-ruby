@@ -4,6 +4,9 @@ module Turborel
     module Statements : Wire
       @autocommit: bool
       @next_statement: Integer
+      @dropped: Thread::Queue[Integer]
+
+      CURSOR_OPEN: String
 
       def query: (String sql) -> (Rows | Completion)
       def query_into: (String sql, _Sink sink) -> (Integer | Completion)
@@ -14,6 +17,7 @@ module Turborel
       def fetch: (Statement statement, ?Integer rows, ?cursor: Integer) -> Batch
       def close: (Statement statement, ?cursor: Integer) -> nil
       def deallocate: (Statement statement) -> nil
+      def dropped: (Integer number) -> nil
       def describe: (Statement statement) -> Statement
       def describe_cursor: (Statement statement, ?Integer cursor) -> Array[Column]
 
@@ -22,6 +26,7 @@ module Turborel
       def execute_frame: (Statement statement, Array[value] values, Integer rows, bool ends,
                           { ?attributes: Protocol::Tail::attributes, ?cursor: Integer, ?scroll: bool } tail) -> void
       def prepared: () -> Statement
+      def release_dropped: () -> void
       def batch: () -> Batch
       def streamed: (_Sink sink) -> Integer
     end
