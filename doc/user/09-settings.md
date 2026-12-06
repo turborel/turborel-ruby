@@ -111,6 +111,16 @@ the user, or is not of the role asked is passed for the next. With none
 kept, the failure names each address and why, SQLSTATE 08001, or 28000
 if the last refused the user.
 
+`range`, or TURBOREL_RANGE, names the range of a cluster the connection
+is for, a whole number from 1, sent as the connection opens. A node that
+does not write the range refuses with SQLSTATE 08T03 and the address of
+the node that does, which is connected to next, as far as three times
+in a row, before the next host. A server that is no node of a cluster
+refuses a range with 08004. Every connection asks for the capability
+`range`, so a node whose range keeps bounds serves it; one that refuses
+a client not asking, with 08T04, is passed for the next host (Turborel's
+RULES.md D3610, D3619).
+
 `target=read-write` keeps a server that takes changes, a server alone or
 its group's primary; `target=read-only` keeps a replica following its
 group. The server tells each session whether it takes changes, as its

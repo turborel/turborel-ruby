@@ -90,6 +90,10 @@ module Turborel
       # @return [String, nil] the role the session sets as it signs in;
       #   +nil+ for the user's default role
       attr_reader :role
+      # @return [Integer, nil] the range of a cluster the connection is for,
+      #   from 1, sent as Hello's attribute range; +nil+ for none (Turborel's
+      #   RULES.md D3610)
+      attr_reader :range
       # @return [TlsFiles] what TLS is made of
       attr_reader :tls
       # @return [KeyCache] the SCRAM keys of its connections
@@ -289,6 +293,19 @@ module Turborel
         number if number <= most
       end
 
+      # The range +text+ names, a whole number from 1; +nil+ if unset.
+      #
+      # @api private
+      # @raise [Error] SQLSTATE 08001 of any other
+      def self.range_of(text)
+        return nil if text.nil?
+
+        number = unsigned(text, 4_294_967_295)
+        raise invalid("range is #{text}, not a whole number from 1") unless number&.positive?
+
+        number
+      end
+
       # The seconds +text+ is, whole; +nil+ for 0, no limit; 30 if unset.
       #
       # @api private
@@ -317,6 +334,7 @@ module Turborel
         @passfile = options["passfile"] || Settings.at_home(DEFAULT_PASSFILE)
         @database = options["database"]
         @role = options["role"]
+        @range = Settings.range_of(options["range"])
       end
 
       # Reads the settings that are one of a few words.

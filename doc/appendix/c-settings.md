@@ -29,6 +29,7 @@ what it says; and its default. Then the settings of a pool.
 | `tls_key_exchange` | | The key exchange groups offered, by commas, in order, in any case; those OpenSSL lacks left out | `X25519MLKEM768,X25519,SECP256R1,SECP384R1` |
 | `database` | TURBOREL_DATABASE | The database, of those the server serves, an identifier; a URI's path names it too | none, the server's default |
 | `role` | TURBOREL_ROLE | The role the session sets as it signs in, as SET ROLE of it would | none, the user's default role |
+| `range` | TURBOREL_RANGE | The range of a cluster the connection is for, a whole number from 1, sent as Hello's attribute `range`; a server that is no node of a cluster refuses it, 08004 (Turborel's RULES.md D3610) | none |
 
 A variable set but empty gives nothing. A service's section cannot set
 `service` or `service_file`.

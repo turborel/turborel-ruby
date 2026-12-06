@@ -7,6 +7,8 @@ module Turborel
     NOT_RETRIED_SQLSTATE: String
     REOPENING_SQLSTATE: String
     IN_DOUBT_SQLSTATE: String
+    SENT_ON_SQLSTATE: String
+    BOUNDS_SQLSTATE: String
     GONE_SQLSTATES: Array[String]
     DATA_EXCEPTION_SQLCODE: Integer
     OUT_OF_RANGE_SQLSTATE: String

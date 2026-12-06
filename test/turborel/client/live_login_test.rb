@@ -70,6 +70,21 @@ module Turborel
         end
       end
 
+      # Verifies: [CLIENT Where settings come from] the setting range sent
+      # as Hello's attribute range: a server that is no node of a cluster
+      # refuses it, 08004; settings that name none connect, as every Hello
+      # asks for range.
+      # Verifies: [PROTOCOL Capabilities] range asked, and granted, by every
+      # connection.
+      def test_the_range_named
+        refused = assert_fails([-919, "08004"]) { settings("range=1").connect }
+        plain = settings("").connect
+
+        assert_match(/range|cluster/, refused.message)
+        assert plain.granted?(Protocol::Capabilities::RANGE)
+        plain.disconnect
+      end
+
       private
 
       # BOB's default role, CLERK, revoked: passed over at login and told.

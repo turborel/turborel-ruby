@@ -63,6 +63,8 @@ module Turborel
       attr_reader tls: TlsFiles
       attr_reader database: String?
       attr_reader role: String?
+      attr_reader range: Integer?
+      def self.range_of: (String? text) -> Integer?
       def identity=: (Identity identity) -> void
       attr_reader key_cache: KeyCache
 
@@ -80,6 +82,13 @@ module Turborel
       def self.unsigned: (String text, Integer most) -> Integer?
       def self.seconds: (String? text) -> Integer?
       FLOOR: Float
+      SENDS: Integer
+      RANGE: String
+
+      def self.sent_to: (Failure failure) -> Host?
+      def self.address: (String text) -> Host?
+      def followed: (Error error, OpenSSL::SSL::SSLContext? context) -> Connection
+      def ranged: (Offer offer) -> Offer
 
       def self.now: () -> Float
       def self.pause: (Float before, Float round) -> Float

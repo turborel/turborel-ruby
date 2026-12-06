@@ -82,6 +82,8 @@ gives its hits and misses. A cache may be shared by threads.
 | 28000 | -919 | A password or SCRAM over plain TCP, before anything is sent; credentials the server refuses; a user dropped while signed in, the connection lost, as the server ends it (Turborel's RULES.md D3720); a SCRAM server whose final signature is wrong, or an exchange that `binding: :require` cannot bind |
 | 08004 | -919 | The server refuses the connection, as one past its SERVER.MAX_CONNECTIONS, before or after Hello, one in the clear where it takes TCP over TLS alone, or one naming a database it does not serve |
 | 08007 | -922 | A commit in doubt: its outcome unknown, given whole, never sent again nor its transaction replayed, the connection lost |
+| 08T03 | -919 | A node of a cluster that does not write the range the settings name, its detail the address of the one that does, which connecting by settings follows (Turborel's RULES.md D3610) |
+| 08T04 | -919 | A node whose range keeps bounds refusing a Hello that did not ask for `range`; every connection asks for it (Turborel's RULES.md D3619) |
 | 53100 | -917 | A login refused while the database waits for room under its STORAGE.MAX_BYTES; connecting by settings passes it for the next host, making no round again for it |
 | 28T02 | -104 | A statement on a cluster node whose certificate binds it to other ranges, given whole, the connection kept and nothing sent again: a statement's class 28 has another SQLCODE than -919 and leaves the connection (Turborel's RULES.md D3720) |
 | 08T02 | -919 | The server refuses a login while its database is opened again in place, as a replica's node starts, is deposed or takes over; it passes once the database is open |

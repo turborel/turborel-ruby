@@ -23,6 +23,14 @@ module Turborel
     # nor replayed by the driver, and given whole to the program, which
     # decides [PROTOCOL Errors and notices].
     IN_DOUBT_SQLSTATE = "08007"
+    # SQLSTATE of a connection sent on to the node of a cluster that
+    # writes its range, the node's address the Error's detail (Turborel's
+    # RULES.md D3610).
+    SENT_ON_SQLSTATE = "08T03"
+    # SQLSTATE of a connection refused, not to be retried, by a node whose
+    # range keeps bounds, the client not asking for range (Turborel's
+    # RULES.md D3619).
+    BOUNDS_SQLSTATE = "08T04"
     # SQLSTATEs of a server that serves nothing more until it is stopped:
     # TBS01, its store's directory taken by a newer opener, and TBR04, a
     # member removed from its replica group. The server is taken as gone,

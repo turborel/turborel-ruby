@@ -110,6 +110,34 @@ module Turborel
       # The shortest wait between rounds, in seconds.
       FLOOR = 0.001
 
+      # The most times a connection is sent on by 08T03 in a row.
+      SENDS = 3
+      # The connection attribute naming the range a connection is for.
+      RANGE = "range"
+
+      # The host the address of a refusal of SQLSTATE 08T03 names, its
+      # detail, a host and a port, an IPv6 address in brackets; +nil+ of
+      # another refusal, or of a detail that is no such address.
+      #
+      # @api private
+      # @param failure [Failure]
+      # @return [Host, nil]
+      def self.sent_to(failure)
+        failure.sqlstate == Error::SENT_ON_SQLSTATE ? address(failure.diagnostics&.detail.to_s) : nil
+      end
+
+      # The host +text+ names, a host and a port, an IPv6 address in
+      # brackets; +nil+ of no port or an empty host.
+      #
+      # @api private
+      # @return [Host, nil]
+      def self.address(text)
+        name, colon, port = text.rpartition(":")
+        number = unsigned(port, 65_535) unless colon.empty?
+        name = name[1...-1].to_s if name.start_with?("[") && name.end_with?("]")
+        Host.tcp(name, number) if number && !name.empty?
+      end
+
       # @api private
       # @return [Float] seconds of the monotonic clock, high resolution
       def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -149,7 +177,7 @@ module Turborel
       # @return [Array(Connection, nil), Array(nil, Array)]
       def round
         order = load_balance == :random ? hosts.shuffle(random: Random.new) : hosts
-        context = hosts.all?(&:local?) ? nil : TLS.of_mode(tls_mode, tls)
+        context = hosts.all?(&:local?) && range.nil? ? nil : TLS.of_mode(tls_mode, tls)
         tried = [] #: Array[[String, Failure]]
         order.each do |host|
           kept = first_of(host, context, tried)
@@ -182,11 +210,35 @@ module Turborel
         targets(host, context).each do |label, target|
           return attempt(host, target)
         rescue Error => e
-          raise if e.sqlstate == Error::NOT_RETRIED_SQLSTATE
+          begin
+            return followed(e, context)
+          rescue Error => failed
+            raise if failed.sqlstate == Error::NOT_RETRIED_SQLSTATE
 
-          tried << [label, e.failure]
+            tried << [label, failed.failure]
+          end
         end
         nil
+      end
+
+      # A connection to the node +error+ sends it on to, if a refusal of
+      # SQLSTATE 08T03 naming one, sent on again as far as SENDS times, each
+      # reached as a host of the settings is (Turborel's RULES.md D3610).
+      #
+      # @return [Connection]
+      # @raise [Error] the last refusal, +error+ itself if it sends nowhere
+      def followed(error, context)
+        SENDS.times do
+          host = Settings.sent_to(error.failure)
+          raise error unless host
+
+          targets(host, context).map(&:last).each do |target|
+            return attempt(host, target)
+          rescue Error => e
+            error = e
+          end
+        end
+        raise error
       end
 
       # The targets of +host+, each named: its local socket, or each address
@@ -278,12 +330,20 @@ module Turborel
       end
 
       # What a connection of the settings asks for: every capability but
-      # compression, the program's name as the attribute application, and
-      # the database and role named.
+      # compression, the program's name as the attribute application, the
+      # range named as the attribute range, and the database and role named.
       def offer
         name = application_name
         offer = name ? Offers.attribute(Offers.default, APPLICATION, name) : Offers.default
+        offer = ranged(offer) if range
         offer.with(database:, role:)
+      end
+
+      # +offer+, carrying the attribute range, the range named, in place of
+      # any of that name.
+      def ranged(offer)
+        others = offer.attributes.reject { |name, _| name == RANGE }
+        Offers.attribute(offer.with(attributes: others), RANGE, range.to_s)
       end
 
       # Refuses +connection+, ended, if its server is not of the role asked

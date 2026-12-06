@@ -236,10 +236,10 @@ module Turborel
         end
       end
 
-      # A server that refuses every login with 53100, as its database waits
-      # for room; its listener and the thread that counts the logins it
-      # refused.
-      def out_of_room
+      # A server that refuses every login with +state+, 53100 unless told,
+      # as its database waits for room; its listener and the thread that
+      # counts the logins it refused.
+      def out_of_room(state = "53100")
         listener = TCPServer.new("127.0.0.1", 0)
         logins = 0
         thread = Thread.new do
@@ -247,7 +247,8 @@ module Turborel
           loop do
             socket = listener.accept
             logins += 1
-            FakeServer::Peer.new(socket).tap(&:frame).error(-917, "53100", "the database waits for room")
+            told = state == "53100" ? "the database waits for room" : "#{state} told"
+            FakeServer::Peer.new(socket).tap(&:frame).error(-917, state, told)
             FakeServer.ended(socket)
           end
         end
@@ -271,6 +272,104 @@ module Turborel
 
         assert_equal 2, logins.call
         assert_match(/waits for room/, refused.message)
+        thread.kill
+        listener.close
+      end
+
+      # A server that refuses its one login with +state+, its detail
+      # +detail+ if any, keeping the Hello it read.
+      def refusing(state, detail = nil)
+        FakeServer.new do |peer|
+          peer.frame => [_, hello]
+          body = Protocol::Writer.new.i32(-919).str(state).str("#{state} told").flag(false).flag(false).flag(false)
+          body.u8(8).str(detail) if detail
+          peer.reply("E", body)
+          hello
+        end
+      end
+
+      # Verifies: [PROTOCOL Capabilities] every Hello asks for range, whether
+      # or not the settings name one.
+      # Verifies: [CLIENT Where settings come from] the setting range, a
+      # whole number from 1, from the URI or TURBOREL_RANGE, sent as the
+      # attribute range in place of any of that name; 0, -1 or a word
+      # refused (08001).
+      def test_the_range_named
+        plain = server(told: "NO")
+        connection = settings("turborel://ann@127.0.0.1:#{plain.port}/?tls_mode=disable").connect
+        connection.terminate
+        plain.join
+        hellos = [refusing("08004"), refusing("08004")]
+        assert_fails([-919, "08004"]) do
+          Settings.resolve(Sources.uri("turborel://ann@127.0.0.1:#{hellos[0].port}/?tls_mode=disable&range=3")) { nil }
+                  .connect
+        end
+        environment = ->(name) { name == "TURBOREL_RANGE" ? "7" : nil }
+        uri = Sources.uri("turborel://ann@127.0.0.1:#{hellos[1].port}/?tls_mode=disable")
+        assert_fails([-919, "08004"]) { Settings.resolve(uri, &environment).connect }
+        sent = hellos.map(&:join)
+
+        assert(sent.all? { _1.include?(Protocol::Writer.new.str("range").to_s) })
+        assert sent[0].end_with?(Protocol::Writer.new.str("range").str("3").to_s)
+        assert sent[1].end_with?(Protocol::Writer.new.str("range").str("7").to_s)
+        %w[0 -1 x].each { |wrong| assert_fails([-919, "08001"]) { settings("turborel://ann@h/?range=#{wrong}") } }
+      end
+
+      # Verifies: [CLIENT Several servers] a refusal of 08T03 whose detail
+      # names a host and a port connected to next, at once, as far as three
+      # times in a row; a fourth in a row, an 08T03 of no detail or of an
+      # address of no port, a refusal like any other, the next host of the
+      # settings tried; by SQLSTATE alone.
+      def test_a_connection_sent_on_to_its_range
+        live = server(told: "NO")
+        third = refusing("08T03", "127.0.0.1:#{live.port}")
+        second = refusing("08T03", "127.0.0.1:#{third.port}")
+        first = refusing("08T03", "127.0.0.1:#{second.port}")
+        settings("turborel://ann@127.0.0.1:#{first.port}/?tls_mode=disable&range=2").connect.terminate
+        [first, second, third, live].each(&:join)
+        unreached = TCPServer.new("127.0.0.1", 0)
+        fourth = refusing("08T03", "127.0.0.1:#{unreached.addr[1]}")
+        hops = [fourth]
+        3.times { hops.unshift(refusing("08T03", "127.0.0.1:#{hops.first.port}")) }
+        backup = server(told: "NO")
+        hosts = "127.0.0.1:#{hops.first.port},127.0.0.1:#{backup.port}"
+        settings("turborel://ann@#{hosts}/?tls_mode=disable").connect.terminate
+
+        assert_nil(unreached.accept_nonblock(exception: false).then { _1 == :wait_readable ? nil : _1 })
+        [*hops, backup].each(&:join)
+        unreached.close
+      end
+
+      # Verifies: [CLIENT Several servers] 08T03 of no detail, or of an
+      # address of no port, passed for the next host; the address an 08T03
+      # names read as a host and a port, an IPv6 one in brackets.
+      def test_sent_nowhere
+        [nil, "w1"].each do |detail|
+          bare = refusing("08T03", detail)
+          backup = server(told: "NO")
+          settings("turborel://ann@127.0.0.1:#{bare.port},127.0.0.1:#{backup.port}/?tls_mode=disable").connect.terminate
+          [bare, backup].each(&:join)
+        end
+
+        assert_equal([Host.tcp("w1", 7422), Host.tcp("::1", 7500), nil, nil, nil],
+                     ["w1:7422", "[::1]:7500", "w1", ":7422", ""].map { Settings.address(_1) })
+      end
+
+      # Verifies: [CLIENT Several servers] 08T04, a node whose range keeps
+      # bounds refusing a client that did not ask for range, given as the
+      # server told it, passed for the next host, and no cause of a round
+      # made again.
+      def test_a_range_that_keeps_bounds
+        listener, logins, thread = out_of_room("08T04")
+        live = server(told: "NO")
+        hosts = "127.0.0.1:#{listener.addr[1]},127.0.0.1:#{live.port}"
+        settings("turborel://ann@#{hosts}/?tls_mode=disable").connect.terminate
+        live.join
+        refused = assert_fails([-917, "08T04"]) do
+          settings("turborel://ann@127.0.0.1:#{listener.addr[1]}/?tls_mode=disable&connect_timeout=5").connect
+        end
+
+        assert_equal [2, "08T04 told"], [logins.call, refused.message]
         thread.kill
         listener.close
       end

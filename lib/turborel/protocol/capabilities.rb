@@ -58,11 +58,13 @@ module Turborel
       ROLE = "role"
       # (see NOTICES)
       SCROLL = "scroll"
+      # (see NOTICES)
+      RANGE = "range"
       # Every capability, in the table's order.
       ALL = [NOTICES, STATUS, DIAGNOSTICS, DESCRIBE, CURSORS, PING, RESET, CHANGE_USER, QUERY_ATTRIBUTES,
              CONNECTION_ATTRIBUTES, MULTI_STATEMENT, COMPRESSION, COMMIT_POSITION, COPY, ROW_COUNTS,
              GENERATED_VALUES, FETCH_ENDS, CONDITIONS, DECLARED_TYPES, PARAMETER_MODES, DEBUGGER,
-             COLUMNS, DATABASE, ROLE, SCROLL].freeze
+             COLUMNS, DATABASE, ROLE, SCROLL, RANGE].freeze
 
       # The capabilities among +names+ this side knows, in the table's
       # order; others left out, as turborel's Capabilities::of leaves them.
