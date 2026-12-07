@@ -64,8 +64,8 @@ or failed. One prepared under a name lasts until `deallocate`, another
 destroyed by `close`, as `scroll` with a block closes it, as soon as its
 rows are read where the server does not grant `scroll`, and as it fails
 to open. A cursor of the server's dropped unclosed is destroyed, its
-cursor closed, before the connection's next prepare once the garbage
-collector frees it.
+cursor closed, once the garbage collector frees it, before the
+connection next prepares, executes or queries.
 
 A connection's autocommit is off, as Turborel's is: a statement begins a
 transaction, which lasts until COMMIT or ROLLBACK. `autocommit = true`

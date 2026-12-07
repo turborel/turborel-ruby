@@ -1,7 +1,7 @@
 module Turborel
   module Client
     # What a connection's session tells and how it is controlled.
-    module Session : Wire
+    module Session : Wire, Statements
       ROLE_REFUSED: String
 
       @active: bool

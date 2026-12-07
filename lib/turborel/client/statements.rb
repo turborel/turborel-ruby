@@ -19,6 +19,7 @@ module Turborel
       # @raise [Error] the statement's, as the server reports it; a
       #   connection failure
       def query(sql)
+        release_dropped
         send_frame(Protocol::Requests.query(sql, ends: @autocommit, attributes: carried_attributes))
         outcome.first
       end
@@ -35,6 +36,7 @@ module Turborel
       # @raise [Error] as query's; a query's failure after some rows went
       #   to the sink
       def query_into(sql, sink)
+        release_dropped
         send_frame(Protocol::Requests.query(sql, ends: @autocommit, attributes: carried_attributes))
         first = expect(Protocol::Replies::Complete, Protocol::Replies::Description)
         return first if first.is_a?(Protocol::Replies::Complete)
@@ -137,8 +139,9 @@ module Turborel
       end
 
       # Takes the statement numbered +number+ as dropped by an object that
-      # held it, to be destroyed before the next prepare, its cursor closed
-      # if open; safe from a finalizer, as it sends nothing.
+      # held it, to be destroyed before the connection next prepares,
+      # executes or queries, its cursor closed if open; safe from a
+      # finalizer, as it sends nothing.
       #
       # @api private
       # @param number [Integer]
@@ -194,6 +197,7 @@ module Turborel
 
       # Sends the Execute of +statement+ with +values+.
       def execute_frame(statement, values, rows, ends, tail)
+        release_dropped
         send_frame(Protocol::Requests.execute(statement.number, values, rows:, ends:, tail:))
       end
 

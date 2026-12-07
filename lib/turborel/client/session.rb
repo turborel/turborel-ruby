@@ -179,6 +179,7 @@ module Turborel
       #   or the server gone
       def query_many(sql)
         needs(false, Protocol::Capabilities::MULTI_STATEMENT)
+        release_dropped
         send_frame(Protocol::Requests.query(sql, ends: @autocommit, attributes: carried_attributes, multi: true))
         ran([])
       end

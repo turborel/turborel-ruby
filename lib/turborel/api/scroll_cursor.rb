@@ -8,8 +8,8 @@ module Turborel
   # each move a Fetch of one row [CLIENT Prepared statements]; elsewhere the
   # query's rows are read whole as it opens and moved over in memory, its
   # statement destroyed at once. A server's cursor dropped unclosed is
-  # destroyed, with its statement, before the connection's next prepare once
-  # the garbage collector frees it.
+  # destroyed, with its statement, once the garbage collector frees it,
+  # before the connection next prepares, executes or queries.
   class ScrollCursor
     # @return [Array<String>] its columns' names
     attr_reader :fields

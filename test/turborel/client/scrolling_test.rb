@@ -126,12 +126,12 @@ module Turborel
       # cannot be opened has its statement destroyed; a statement dropped,
       # as a cursor freed unclosed, destroyed before the next prepare, its
       # cursor closed first where the server says it is open (24000), any
-      # other refusal given.
+      # other refusal given; and before the next query.
       def test_statements_released
         done = lambda(&:complete)
         refused = ->(state) { ->(peer) { peer.error(-501, state, "#{state} told") } }
         server = scripted(GRANTED, [refused.call("42000"), done, refused.call("24000"), done, done,
-                                    ->(peer) { peer.prepared(1, 0, "N") }, refused.call("26000")])
+                                    ->(peer) { peer.prepared(1, 0, "N") }, refused.call("26000"), done, done])
         plain = Turborel::Connection.new(connect(server))
         assert_fails([-501, "42000"]) { plain.scroll("SELECT N FROM T") }
         plain.client.dropped(0)
@@ -139,10 +139,12 @@ module Turborel
         assert_equal 1, plain.client.prepare("SELECT N FROM T").number
         plain.client.dropped(1)
         assert_fails([-501, "26000"]) { plain.client.prepare("SELECT N FROM T") }
+        plain.client.dropped(2)
+        plain.client.query("COMMIT")
         plain.close
         sent = server.join
 
-        assert_equal(%w[E D D C D P D], sent[1..7].map(&:first))
+        assert_equal(%w[E D D C D P D D Q], sent[1..9].map(&:first))
       end
     end
   end
