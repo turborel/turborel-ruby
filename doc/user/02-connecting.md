@@ -122,7 +122,9 @@ connections made after. Neither `inspect` nor a failure shows the key.
 A server past its connections may refuse one before it reads Hello,
 and the driver gives that Error, 08004, even where Hello could not be
 written. SQLSTATE 08T02 refuses a login while the database is opened
-again in place, as a replica's node starts, is deposed or takes over:
+again in place, as a replica's node starts, is deposed or takes over,
+and while a replica's database made anew, or whose log was lost, awaits
+its group's state:
 connecting by settings makes its round of the hosts again after a wait,
 each twice the one before, at least as long as the round took and at
 least 1 ms, while

@@ -59,7 +59,8 @@ refusal of 08T01 given at once, no host after it tried; a refusal of
 node, as far as three times in a row, before the next host (Turborel's
 RULES.md D3610); a refusal of 08T04 passed for the next host and no
 cause of a round made again (D3619); a round that
-kept none, a server refusing with 08T02 as its database is opened again,
+kept none, a server refusing with 08T02 as its database is opened again
+or as a replica's database made anew awaits its group's state,
 made again after a wait, each twice the one before and at least as long
 as the round took, while it ends within the connect timeout, none again
 without one; its
@@ -75,7 +76,7 @@ INFORMATION_SCHEMA.REPLICAS, asked as its own transaction.
 | 08T03 | -919 | A node of a cluster that does not write the range named sends the connection on, its detail the writer's address; followed at most three times in a row, then passed for the next host |
 | 08T04 | -919 | A node whose range keeps bounds refusing a client that did not ask for `range`, passed for the next host |
 | 53100 | -917 | A server refusing the login while its database waits for room, passed for the next host and never made a round again for |
-| 08T02 | -919 | Every round of the hosts kept none, a server refusing as its database is opened again, the last round's refusal once the connect timeout would pass |
+| 08T02 | -919 | Every round of the hosts kept none, a server refusing as its database is opened again or as a replica's database made anew, or whose log was lost, awaits its group's state, the last round's refusal once the connect timeout would pass |
 | 08T01 | -919 | A server refusing the connection not to be retried, the hosts after it not tried |
 | 08001 | -919 | A setting that cannot be read, as a `tls_least_version` not 1.2 or 1.3 or a `tls_key_exchange` of no group, an unknown one or one twice; a URI that is not one, as of a path of two segments; a service file that cannot be read, has a malformed line, or no section of the name; no user named; a server not of the role asked; several servers, none kept, each named with why |
 | 28000 | -919 | A password over plain TCP, before it is sent; channel binding required by settings that cannot bind, before any proof; the last of several servers refusing the user |

@@ -86,7 +86,7 @@ gives its hits and misses. A cache may be shared by threads.
 | 08T04 | -919 | A node whose range keeps bounds refusing a Hello that did not ask for `range`; every connection asks for it (Turborel's RULES.md D3619) |
 | 53100 | -917 | A login refused while the database waits for room under its STORAGE.MAX_BYTES; connecting by settings passes it for the next host, making no round again for it |
 | 28T02 | -104 | A statement on a cluster node whose certificate binds it to other ranges, given whole, the connection kept and nothing sent again: a statement's class 28 has another SQLCODE than -919 and leaves the connection (Turborel's RULES.md D3720) |
-| 08T02 | -919 | The server refuses a login while its database is opened again in place, as a replica's node starts, is deposed or takes over; it passes once the database is open |
+| 08T02 | -919 | The server refuses a login while its database is opened again in place, as a replica's node starts, is deposed or takes over, or while a replica's database made anew, or whose log was lost, awaits its group's state; it passes once the database is open or the state is installed |
 | 08T01 | -919 | The server refuses the connection not to be retried, as while its database is held, at login or in reply to the next request |
 | 0P000 | -104 | A role named at login, ChangeUser or Reset that is none or not granted, the connection closed |
 | 08006 | -919 | A server that cannot be reached, a failed TLS handshake, a wait past its timeout, a reply too long or malformed, a closed connection |

@@ -80,7 +80,8 @@ module Turborel
       #
       # @return [Connection]
       # A round of the hosts that kept none, one refusing as its database
-      # is opened again, SQLSTATE 08T02, is made again after a wait: each
+      # is opened again, or as a replica's database made anew awaits its
+      # group's state, SQLSTATE 08T02, is made again after a wait: each
       # wait twice the one before and at least as long as the round took,
       # while it ends within the connect timeout from the first round's
       # start; with no connect timeout, never [CLIENT Several servers].
@@ -151,7 +152,8 @@ module Turborel
       # @return [Float]
       def self.pause(before, round) = [before * 2, round, FLOOR].max
 
-      # Whether a login refused as its database is opened again, SQLSTATE
+      # Whether a login refused as its database is opened again, or as a
+      # replica's database made anew awaits its group's state, SQLSTATE
       # 08T02, is among +tried+.
       #
       # @api private

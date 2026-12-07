@@ -16,8 +16,10 @@ module Turborel
     # A refusal not to be retried].
     NOT_RETRIED_SQLSTATE = "08T01"
     # SQLSTATE of a login refused while the database is opened again in
-    # place, as a replica's node starts, is deposed or takes over: to be
-    # made again once it is open [CLIENT Several servers].
+    # place, as a replica's node starts, is deposed or takes over, or while
+    # a replica's database made anew, or whose log was lost, awaits its
+    # group's state: to be made again once it is open or the state is
+    # installed [CLIENT Several servers].
     REOPENING_SQLSTATE = "08T02"
     # SQLSTATE of a commit in doubt: its outcome unknown, so never retried
     # nor replayed by the driver, and given whole to the program, which
