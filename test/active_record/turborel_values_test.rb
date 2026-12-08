@@ -116,13 +116,14 @@ module ActiveRecord
         # Verifies: [DESIGN] D2 a connection refused with 08004, as of a
         # database opened again during the login, is ConnectionNotEstablished,
         # never a user refused; 28000 is DatabaseConnectionError; a session
-        # lost, 08006, ConnectionFailed; 08T01, at connecting or after,
-        # ConnectionRefused, which ActiveRecord neither reconnects nor
+        # lost, 08006, ConnectionFailed; 08T01 and 08T05, at connecting or
+        # after, ConnectionRefused, which ActiveRecord neither reconnects nor
         # retries; 08007, a commit in doubt, CommitInDoubt, never taken as
         # transient; TBS01 and TBR04, a server gone, ConnectionFailed, so a
         # connection made again, to the next host; class 40 ActiveRecord's
         # rollback errors; TB911, never a deadlock ActiveRecord would retry,
-        # and class 25, StatementInvalid.
+        # and class 25, 25006 and 25007, StatementInvalid, its SQLSTATE kept,
+        # the connection kept.
         def test_connect_refusals
           refusal = ->(state) { ::Turborel::Error.of(-919, state, "no") }
           again = TurborelAdapter.send(:connect_error, { username: "ann" }, refusal.call("08004"))
@@ -130,13 +131,19 @@ module ActiveRecord
 
           assert_equal [ConnectionNotEstablished, DatabaseConnectionError], [again.class, refused.class]
           assert_equal ConnectionFailed, Failures.kind(refusal.call("08006"))
-          held = TurborelAdapter.send(:connect_error, {}, refusal.call("08T01"))
+          %w[08T01 08T05].each do |state|
+            held = TurborelAdapter.send(:connect_error, {}, refusal.call(state))
 
-          assert_equal [ConnectionRefused, ConnectionRefused], [held.class, Failures.kind(refusal.call("08T01"))]
-          refute_kind_of ConnectionNotEstablished, held
+            assert_equal [ConnectionRefused, ConnectionRefused], [held.class, Failures.kind(refusal.call(state))]
+            refute_kind_of ConnectionNotEstablished, held
+          end
           assert_equal CommitInDoubt, Failures.kind(refusal.call("08007"))
           assert_equal([ConnectionFailed, ConnectionFailed, TransactionRollbackError, SerializationFailure, nil, nil],
                        %w[TBS01 TBR04 40000 40001 TB911 25006].map { Failures.kind(refusal.call(_1)) })
+          mixed = ::Turborel::Error.of(-104, "25007", "schema and data statement mixing")
+
+          assert_equal [nil, "25007", false],
+                       [Failures.kind(mixed), mixed.sqlstate, ::Turborel::Client::Wire.ends_connection?(mixed)]
         end
       end
     end

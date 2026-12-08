@@ -5,8 +5,10 @@ module ActiveRecord
     # The Turborel adapter's parts (RULES.md D2).
     module Turborel
       # A connection refused that is not to be retried, SQLSTATE 08T01, as
-      # while its database is held REFUSED: no ConnectionNotEstablished nor
-      # ConnectionFailed, so ActiveRecord neither reconnects nor retries.
+      # while its database is held REFUSED, or 08T05, a node of several
+      # ranges and no default the connection names none of: no
+      # ConnectionNotEstablished nor ConnectionFailed, so ActiveRecord
+      # neither reconnects nor retries.
       class ConnectionRefused < StatementInvalid; end
 
       # A commit in doubt, SQLSTATE 08007: its outcome unknown, so no
@@ -25,6 +27,9 @@ module ActiveRecord
           "TBS01" => ConnectionFailed, "TBR04" => ConnectionFailed
         }.freeze
 
+        # The SQLSTATEs of a connection refused not to be retried here.
+        REFUSED = [::Turborel::Error::NOT_RETRIED_SQLSTATE, ::Turborel::Error::NO_RANGE_SQLSTATE].freeze
+
         # The error of an integrity constraint violation, by what its message
         # names.
         CONSTRAINTS = [
@@ -39,7 +44,7 @@ module ActiveRecord
         # @return [Class, nil]
         def self.kind(error)
           state = error.sqlstate
-          return ConnectionRefused if state == ::Turborel::Error::NOT_RETRIED_SQLSTATE
+          return ConnectionRefused if REFUSED.include?(state)
           return CommitInDoubt if state == ::Turborel::Error::IN_DOUBT_SQLSTATE
           return ConnectionFailed if state.start_with?("08")
           return STATES[state] unless state == "23000"

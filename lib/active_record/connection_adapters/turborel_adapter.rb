@@ -92,7 +92,8 @@ module ActiveRecord
           case error.sqlstate
           when ::Turborel::Error::INVALID_AUTHORIZATION_SQLSTATE
             DatabaseConnectionError.username_error(config[:username] || config[:user])
-          when ::Turborel::Error::NOT_RETRIED_SQLSTATE then Turborel::ConnectionRefused.new(error.message)
+          when ::Turborel::Error::NOT_RETRIED_SQLSTATE, ::Turborel::Error::NO_RANGE_SQLSTATE
+            Turborel::ConnectionRefused.new(error.message)
           else ConnectionNotEstablished.new(error.message)
           end
         end

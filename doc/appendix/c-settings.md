@@ -27,9 +27,9 @@ what it says; and its default. Then the settings of a pool.
 | `server_name` | | The name the server's certificate is checked against | the host's |
 | `tls_least_version` | | `1.2` or `1.3`, the least version of TLS taken | `1.3` |
 | `tls_key_exchange` | | The key exchange groups offered, by commas, in order, in any case; those OpenSSL lacks left out | `X25519MLKEM768,X25519,SECP256R1,SECP384R1` |
-| `database` | TURBOREL_DATABASE | The database, of those the server serves, an identifier; a URI's path names it too | none, the server's default |
+| `database` | TURBOREL_DATABASE | The database, of those the server serves, an identifier; a URI's path names it too; on a node of a cluster a range's, `RANGE_n` (Turborel's RULES.md D3619) | none, the server's default, or a node's default range |
 | `role` | TURBOREL_ROLE | The role the session sets as it signs in, as SET ROLE of it would | none, the user's default role |
-| `range` | TURBOREL_RANGE | The range of a cluster the connection is for, a whole number from 1, sent as Hello's attribute `range`; a server that is no node of a cluster refuses it, 08004 (Turborel's RULES.md D3610) | none |
+| `range` | TURBOREL_RANGE | The range of a cluster the connection is for, a whole number from 1, sent as Hello's attribute `range`; a server that is no node of a cluster refuses it, 08004 (Turborel's RULES.md D3610); with no range nor database, a node's default range (D3619) | none |
 
 A variable set but empty gives nothing. A service's section cannot set
 `service` or `service_file`.

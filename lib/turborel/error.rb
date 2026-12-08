@@ -29,10 +29,11 @@ module Turborel
     # writes its range, the node's address the Error's detail (Turborel's
     # RULES.md D3610).
     SENT_ON_SQLSTATE = "08T03"
-    # SQLSTATE of a connection refused, not to be retried, by a node whose
-    # range keeps bounds, the client not asking for range (Turborel's
-    # RULES.md D3619).
-    BOUNDS_SQLSTATE = "08T04"
+    # SQLSTATE of a connection refused by a node of several ranges and no
+    # default range, the connection naming no range and no database; the
+    # next host is tried as for any refusal, but it is never transient
+    # (Turborel's RULES.md D3619).
+    NO_RANGE_SQLSTATE = "08T05"
     # SQLSTATEs of a server that serves nothing more until it is stopped:
     # TBS01, its store's directory taken by a newer opener, and TBR04, a
     # member removed from its replica group. The server is taken as gone,

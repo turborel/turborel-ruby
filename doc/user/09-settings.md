@@ -117,9 +117,15 @@ does not write the range refuses with SQLSTATE 08T03 and the address of
 the node that does, which is connected to next, as far as three times
 in a row, before the next host. A server that is no node of a cluster
 refuses a range with 08004. Every connection asks for the capability
-`range`, so a node whose range keeps bounds serves it; one that refuses
-a client not asking, with 08T04, is passed for the next host (Turborel's
-RULES.md D3610, D3619).
+`range`, whether or not it names one (Turborel's RULES.md D3610, D3619).
+
+On a node of a cluster each range is a database of its own, named
+`RANGE_` and its number, so a connection may name one as its database,
+as `turborel://app@follower1:7422/RANGE_1`. A connection that names no
+range and no database enters the node's default range, CLUSTER.DEFAULT_RANGE,
+or its only one. A node of several ranges and no default refuses it with
+SQLSTATE 08T05, its message naming the ranges the node serves, and the
+next host is tried as for any refusal.
 
 `target=read-write` keeps a server that takes changes, a server alone or
 its group's primary; `target=read-only` keeps a replica following its

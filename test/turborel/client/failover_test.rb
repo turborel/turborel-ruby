@@ -236,6 +236,10 @@ module Turborel
         end
       end
 
+      # What a refusal of each SQLSTATE tells, as the server's would.
+      TOLD = { "53100" => "the database waits for room",
+               "08T05" => "the node serves the ranges 1, 2 and no default: name one, or a database" }.freeze
+
       # A server that refuses every login with +state+, 53100 unless told,
       # as its database waits for room; its listener and the thread that
       # counts the logins it refused.
@@ -247,7 +251,7 @@ module Turborel
           loop do
             socket = listener.accept
             logins += 1
-            told = state == "53100" ? "the database waits for room" : "#{state} told"
+            told = TOLD.fetch(state, "#{state} told")
             FakeServer::Peer.new(socket).tap(&:frame).error(-917, state, told)
             FakeServer.ended(socket)
           end
@@ -355,23 +359,27 @@ module Turborel
                      ["w1:7422", "[::1]:7500", "w1", ":7422", ""].map { Settings.address(_1) })
       end
 
-      # Verifies: [CLIENT Several servers] 08T04, a node whose range keeps
-      # bounds refusing a client that did not ask for range, given as the
-      # server told it, passed for the next host, and no cause of a round
-      # made again.
-      def test_a_range_that_keeps_bounds
-        listener, logins, thread = out_of_room("08T04")
-        live = server(told: "NO")
-        hosts = "127.0.0.1:#{listener.addr[1]},127.0.0.1:#{live.port}"
-        settings("turborel://ann@#{hosts}/?tls_mode=disable").connect.terminate
-        live.join
-        refused = assert_fails([-917, "08T04"]) do
-          settings("turborel://ann@127.0.0.1:#{listener.addr[1]}/?tls_mode=disable&connect_timeout=5").connect
-        end
+      # Verifies: [CLIENT Several servers] 08T05, a node of several ranges
+      # and no default range, the connection naming no range and no
+      # database, passed for the next host as any refusal, and the last
+      # host's given as the server told it, its message naming the ranges;
+      # 08T04 is no special refusal, passed for the next host alike; neither
+      # a cause of a round made again.
+      def test_a_node_of_several_ranges_and_no_default
+        %w[08T05 08T04].each do |state|
+          listener, logins, thread = out_of_room(state)
+          live = server(told: "NO")
+          hosts = "127.0.0.1:#{listener.addr[1]},127.0.0.1:#{live.port}"
+          settings("turborel://ann@#{hosts}/?tls_mode=disable").connect.terminate
+          live.join
+          refused = assert_fails([-917, state]) do
+            settings("turborel://ann@127.0.0.1:#{listener.addr[1]}/?tls_mode=disable&connect_timeout=5").connect
+          end
 
-        assert_equal [2, "08T04 told"], [logins.call, refused.message]
-        thread.kill
-        listener.close
+          assert_equal [2, TOLD.fetch(state, "#{state} told")], [logins.call, refused.message]
+          thread.kill
+          listener.close
+        end
       end
 
       # Verifies: [CLIENT TLS by mode] prefer: TLS if the server takes it,

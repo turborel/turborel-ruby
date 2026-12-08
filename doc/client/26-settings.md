@@ -43,7 +43,9 @@ then gives `:require` for SCRAM over TLS that `verify-ca` or
 `load_balance` as `:disable` or `:random`; `connect_timeout` in whole
 seconds, `nil` for no limit; `hosts` as `Host`s, each of its port, or of
 the port of its place in `port`, or of the one port given, or 7422;
-`database` and `role` as named, the URI's path naming the database;
+`database` and `role` as named, the URI's path naming the database, on
+a node of a cluster a range's own, `RANGE_n`, or none for the node's
+default range;
 `range`, a whole number from 1, sent as Hello's attribute `range`;
 `tls` with `least_version`, `:tls13` or `:tls12`, `key_exchange`, the
 groups in order, and `identity`, which `identity=` sets. `inspect` never
@@ -57,8 +59,9 @@ trusted, and keeps the first server of the role `target` asks, a
 refusal of 08T01 given at once, no host after it tried; a refusal of
 08T03 whose detail names a host and a port followed at once to that
 node, as far as three times in a row, before the next host (Turborel's
-RULES.md D3610); a refusal of 08T04 passed for the next host and no
-cause of a round made again (D3619); a round that
+RULES.md D3610); a refusal of 08T05, a node of several ranges and no
+default range the connection names none of, passed for the next host
+as any refusal, and no cause of a round made again (D3619); a round that
 kept none, a server refusing with 08T02 as its database is opened again
 or as a replica's database made anew awaits its group's state,
 made again after a wait, each twice the one before and at least as long
@@ -74,7 +77,7 @@ INFORMATION_SCHEMA.REPLICAS, asked as its own transaction.
 | SQLSTATE | SQLCODE | When |
 |---|---|---|
 | 08T03 | -919 | A node of a cluster that does not write the range named sends the connection on, its detail the writer's address; followed at most three times in a row, then passed for the next host |
-| 08T04 | -919 | A node whose range keeps bounds refusing a client that did not ask for `range`, passed for the next host |
+| 08T05 | -919 | A node of several ranges and no default range refusing a connection that names no range and no database, its message naming the ranges it serves; passed for the next host, the last host's given as the server told it |
 | 53100 | -917 | A server refusing the login while its database waits for room, passed for the next host and never made a round again for |
 | 08T02 | -919 | Every round of the hosts kept none, a server refusing as its database is opened again or as a replica's database made anew, or whose log was lost, awaits its group's state, the last round's refusal once the connect timeout would pass |
 | 08T01 | -919 | A server refusing the connection not to be retried, the hosts after it not tried |
