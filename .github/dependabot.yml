@@ -1,14 +1,19 @@
 # Updates proposed weekly: the gems Gemfile.lock pins (RULES.md D10), and
-# the actions the workflows pin by commit.
+# the actions the workflows pin by commit, none under 14 days old (RULES.md
+# R-DEP-4).
 version: 2
 updates:
   - package-ecosystem: bundler
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     labels: ["dependencies"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     labels: ["dependencies", "area/ci"]
