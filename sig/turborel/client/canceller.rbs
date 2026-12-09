@@ -4,10 +4,16 @@ module Turborel
     class Canceller
       @target: Target
       @key: String
+      @gate: CancelGate?
+      @number: Integer
 
-      def initialize: (Target target, String key) -> void
-      def cancel: (?seconds within) -> void
+      def initialize: (Target target, String key, ?CancelGate? gate, ?Integer number) -> void
+      def cancel: (?seconds within) -> bool
       def inspect: () -> String
+
+      private
+
+      def sent: (seconds within) -> nil
     end
   end
 end

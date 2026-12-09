@@ -66,6 +66,16 @@ TLS and its versions, groups and identities held in memory, the
 database and role a connection names, the refusals, timeouts and what a
 connection is told.
 
+`canceller` is bound to the request the connection runs as it is made,
+or else the next it sends, and `cancel` sends a Cancel only while that
+request is the last sent and has not ended, giving `true`; otherwise it
+sends nothing and gives `false`. Until the server has closed the
+Cancel's connection, having applied it, the connection sends no request,
+so a late Cancel never reaches another statement, and the connection is
+kept and reused after a cancel, its cancelled statement failing TB920
+alone. A `Canceller.new(target, key)` made apart from a connection is
+bound to nothing and sends at once (RULES.md D18).
+
 The SCRAM key cache keeps the keys a password derived after a login, so
 a later login meeting the same salt and iterations skips their slow
 derivation. A `Scram` given `cache:` uses it. An entry is found by the

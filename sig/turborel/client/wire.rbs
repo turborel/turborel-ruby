@@ -18,6 +18,7 @@ module Turborel
       @query_attributes: Array[[String, String]]
 
       @copying: Copying?
+      @gate: CancelGate
 
       KEPT_NOTICES: Integer
       DRAIN_SECONDS: Integer

@@ -50,6 +50,7 @@ module Turborel
         raise lost if lost
 
         copying!(frames)
+        @gate.sending(!@copying)
         written(frames)
       end
 
@@ -219,7 +220,10 @@ module Turborel
 
         kind, length = Protocol::Frame.decode_header(@stream.read_exactly(Protocol::Frame::HEADER_BYTES), @max_body)
         body = @stream.read_exactly(length)
-        kind == Protocol::Compression::COMPRESSED && @compress_from ? inflated(body) : [kind, body]
+        kind, body = inflated(body) if kind == Protocol::Compression::COMPRESSED && @compress_from
+        # The request ends as its last reply is read (RULES.md D18).
+        @gate.ended if Protocol::Replies.ends_request?(kind, body)
+        [kind, body]
       rescue Error => e
         raise lost_by(e)
       end

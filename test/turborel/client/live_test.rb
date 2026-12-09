@@ -222,8 +222,7 @@ module Turborel
       # of a connection of its own, which the server closes with no reply.
       def test_cancel_closes_with_no_reply
         connect(tcp, Trust.new) do |c|
-          c.canceller.cancel
-
+          assert Canceller.new(c.target, c.instance_variable_get(:@key)).cancel
           refute_predicate c, :lost?
         end
       end

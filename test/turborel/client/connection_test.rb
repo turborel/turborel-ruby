@@ -411,7 +411,7 @@ module Turborel
         cancel = FakeServer.new(&:frame)
         canceller = Canceller.new(cancel.target, "\x07" * 16)
 
-        assert_nil canceller.cancel(1)
+        assert canceller.cancel(1)
         assert_equal ["Z".ord, "\x07" * 16], cancel.join
         assert_equal "#<Turborel::Client::Canceller>", canceller.inspect
       end

@@ -182,6 +182,7 @@ it read past. `Connection.open_within` takes a stream of the program's
 own that bounds itself, a socket or TLS over one, and bounds it as its
 `Timeouts` say, `terminate` and `read_timeout=` as on a connection the
 driver makes. `canceller`
-gives what cancels the statement a connection runs, from another thread,
-over a connection of its own; its `cancel` gives up after 10 seconds, or
-a limit of the program's.
+gives what cancels the statement a connection runs, or else the next it
+starts, from another thread, over a connection of its own, and no other
+statement ([Errors](10-errors.md#cancelling)); its `cancel` gives up after
+10 seconds, or a limit of the program's.

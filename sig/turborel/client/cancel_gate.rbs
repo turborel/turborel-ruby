@@ -1,0 +1,18 @@
+module Turborel
+  module Client
+    # What keeps a cancel to the statement it was meant for.
+    class CancelGate
+      @lock: Thread::Mutex
+      @done: Thread::ConditionVariable
+      @sent: Integer
+      @running: bool
+      @cancelling: bool
+
+      def initialize: () -> void
+      def sending: (bool fresh) -> void
+      def ended: () -> void
+      def bound: () -> Integer
+      def cancels?: (Integer number) { () -> void } -> bool
+    end
+  end
+end

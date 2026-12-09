@@ -98,3 +98,13 @@ notice 01T01: [DESIGN] Reset rolled back the transaction that was active
 `canceller` gives what cancels the statement a connection runs, from
 another thread, over a connection of its own. The statement cancelled
 fails with SQLCODE -920, SQLSTATE TB920, and the session goes on.
+
+A canceller is bound, as it is made, to the statement the connection
+runs then, or else to the next one it starts, and cancels that one or
+none. A cancel sends nothing once its statement has ended or another
+has started, as a timer that fires late does, so it never cancels
+another caller's statement on a connection back in its pool; `cancel`
+says whether it sent one. While a Cancel is on its way the connection
+starts no statement, until the server has applied it, and then goes on
+as before, kept and reused. A program that cancels a later statement
+takes a new canceller for it (RULES.md D18).

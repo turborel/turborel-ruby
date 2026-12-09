@@ -60,6 +60,7 @@ Each is told in full in [§7](#7-the-decisions).
 | D15 | The API reference is YARD's, with nothing undocumented |
 | D16 | ActiveRecord is a tool of the adapter's tests, never a dependency of the gem |
 | D17 | Turborel's sample frames are a fixture, copied at a pinned commit |
+| D18 | A cancel reaches its own statement or none |
 
 ---
 
@@ -557,6 +558,24 @@ as the pinned headings are (D6). Reading Turborel's own checkout would
 make the tests depend on one being beside the driver. Every server
 frame is decoded to what its meaning says, every client frame encoded
 byte for byte, and each compressed one inflated.
+
+#### D18. A cancel reaches its own statement or none
+
+A Cancel names a session, not a statement, and the server cancels
+whatever the session runs as it arrives. A Cancel sent as its statement
+ends, from a timer or another thread, would cancel the next statement
+the connection runs, another caller's once the connection is back in a
+pool. So each request a connection sends takes a number, and a
+`Canceller` is bound, as it is made, to the request running then, or
+else to the next one sent. It sends its Cancel only while that request
+is the last sent and has not ended, and until the server has closed the
+Cancel's connection, having applied it, the connection sends no other
+request. A late cancel sends nothing, and the connection stays in use:
+discarding every connection a cancel was started on would cost a pool a
+connection for each statement cancelled, where the cancelled statement
+fails with TB920 alone and its transaction goes on. A Canceller made
+apart from a connection, of a target and a key, is bound to nothing and
+sends at once.
 
 ---
 

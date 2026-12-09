@@ -89,6 +89,7 @@ module Turborel
         @lost = nil
         @next_statement = 0
         @dropped = Thread::Queue.new
+        @gate = CancelGate.new
         unbegun
       end
 
@@ -152,15 +153,16 @@ module Turborel
       # @return [Boolean] whether the connection is lost: it takes no more
       def lost? = !@lost.nil?
 
-      # What cancels the statement this connection runs, from another
-      # thread: +nil+ over a stream given to open, whose server it cannot
-      # reach again.
+      # What cancels the statement this connection runs now, or else the
+      # next it runs, from another thread, and no other (RULES.md D18):
+      # +nil+ over a stream given to open, whose server it cannot reach
+      # again.
       #
       # @return [Canceller, nil]
       def canceller
         target = @target
         key = @key
-        Canceller.new(target, key) if target && key
+        Canceller.new(target, key, @gate, @gate.bound) if target && key
       end
 
       # Ends the session, its transaction as SESSION.COMMIT_AT_END says, ON

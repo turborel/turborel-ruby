@@ -42,6 +42,7 @@ require_relative "turborel/client/target"
 require_relative "turborel/client/timeouts"
 require_relative "turborel/client/tls"
 
+require_relative "turborel/client/cancel_gate"
 require_relative "turborel/client/canceller"
 require_relative "turborel/client/copy"
 require_relative "turborel/client/debugging"
